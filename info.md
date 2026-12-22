@@ -8,8 +8,9 @@ Lovelace de coste por hora.
   ayer en atributos.
 - Modelo de coste regulable desde la UI, con valores por defecto validados
   contra facturas españolas de 2026.
-- Tarjeta `pvpc-card` con gráfica SVG del coste por hora, coloreada por
-  periodo (P1/P2/P3), estadísticas y chips de día. Sin dependencias.
+- Tarjeta `pvpc-card` con gráfica SVG del coste total por hora: barras por
+  periodo (energía + cargos) y línea con el precio de energía, estadísticas
+  y chips de día. Sin dependencias.
 
 Requiere un token gratuito de e·sios:
 [https://www.esios.ree.es/es/token](https://www.esios.ree.es/es/token)

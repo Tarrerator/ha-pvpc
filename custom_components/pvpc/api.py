@@ -7,8 +7,9 @@ uno por periodo tarifario. Cada indicador publica únicamente las horas de
 su periodo, así que la serie horaria completa es la unión de los tres y el
 periodo de cada hora queda determinado por el indicador que la emite.
 
-Los precios del día D se publican la víspera por la noche (~20:45 hora
-peninsular).
+Los precios del día D se publican a las 22:00 hora peninsular (la
+integración programa un refresco a las 22:01 para tenerlos apenas
+publicados).
 """
 
 from __future__ import annotations

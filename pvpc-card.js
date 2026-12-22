@@ -16,8 +16,10 @@
  *   days: [today, tomorrow]     # días mostrables en los chips
  */
 
-const PVPC_CARD_VERSION = "0.1.0";
+const PVPC_CARD_VERSION = "0.2.0";
 const DEFAULT_ENTITY = "sensor.pvpc_price";
+// e·sios publica la tarifa del día siguiente a las 22:00 hora peninsular.
+const PUBLISH_HOUR = 22;
 
 const PERIOD_META = {
   P1: { label: "P1 punta", color: "var(--error-color, #e53935)" },
@@ -158,6 +160,42 @@ class PvpcCard extends HTMLElement {
     return Number(row.total_kwh);
   }
 
+  /** Valor de la línea de energía, en las mismas unidades que las barras. */
+  _lineValue(row) {
+    if (this._config.mode === "cost") {
+      const kw = this._effectiveConsumptionKw();
+      if (kw != null) return Number(row.eur_kwh) * kw;
+    }
+    return Number(row.eur_kwh);
+  }
+
+  _effectiveConsumptionKw() {
+    if (this._config.consumption_kw != null) {
+      return this._config.consumption_kw;
+    }
+    const model = this._state()?.attributes?.cost_model;
+    if (model && model.consumption_kw != null) {
+      return Number(model.consumption_kw);
+    }
+    return null;
+  }
+
+  /** Hora actual en la zona horaria de HA (defecto: Europa/Madrid). */
+  _nowHour() {
+    const tz = this._hass?.config?.time_zone || "Europe/Madrid";
+    try {
+      const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone: tz,
+        hour: "numeric",
+        hour12: false,
+      }).formatToParts(new Date());
+      const hour = parts.find((part) => part.type === "hour");
+      return parseInt(hour.value, 10) % 24;
+    } catch (err) {
+      return new Date().getHours();
+    }
+  }
+
   _unit() {
     if (this._config.mode === "cost" && this._config.consumption_kw != null) {
       return "€/h";
@@ -168,7 +206,7 @@ class PvpcCard extends HTMLElement {
   _currentHourIndex(hours) {
     if (!hours) return -1;
     if (this._selected !== "today") return -1;
-    const key = `${String(new Date().getHours()).padStart(2, "0")}:00`;
+    const key = `${String(this._nowHour()).padStart(2, "0")}:00`;
     return hours.findIndex((row) => row.hour === key);
   }
 
@@ -215,14 +253,13 @@ class PvpcCard extends HTMLElement {
     if (!availableDays.length) {
       return this._errorHtml(
         "La entidad todavía no trae datos horarios. " +
-          "Los precios del día D se publican la víspera sobre las 20:45."
+          "Los precios del día D se publican a las 22:00."
       );
     }
-    if (!availableDays.includes(this._selected)) {
-      this._selected = availableDays[0];
-    }
+    // La selección se mantiene aunque el día esté vacío: el aviso de
+    // publicación es precisamente lo que debe verse en ese caso.
 
-    const hours = attrs[this._selected];
+    const hours = attrs[this._selected] || [];
     const currentIdx = this._currentHourIndex(hours);
     const unit = this._unit();
 
@@ -250,12 +287,8 @@ class PvpcCard extends HTMLElement {
 
     const chips = this._config.days
       .map((day) => {
-        const has = availableDays.includes(day);
         const active = day === this._selected;
-        return (
-          `<button class="chip${active ? " active" : ""}" data-day="${day}"` +
-          `${has ? "" : " disabled"}>${DAY_LABELS[day]}</button>`
-        );
+        return `<button class="chip${active ? " active" : ""}" data-day="${day}">${DAY_LABELS[day]}</button>`;
       })
       .join("");
 
@@ -263,16 +296,21 @@ class PvpcCard extends HTMLElement {
       ? this._chartSvg(hours, currentIdx)
       : `<div class="empty">
            <ha-icon icon="mdi:clock-outline"></ha-icon>
-           <span>Aún no hay precios publicados para este día.<br>
-           El día D se publica la víspera sobre las 20:45.</span>
+           <span>${
+             this._selected === "tomorrow" && this._nowHour() < PUBLISH_HOUR
+               ? "La previsión para mañana estará disponible a las 22h."
+               : "Aún no hay precios publicados para este día."
+           }</span>
          </div>`;
 
-    const legend = Object.entries(PERIOD_META)
-      .map(
-        ([key, meta]) =>
-          `<span class="legend-item"><span class="dot" style="background:${meta.color}"></span>${meta.label}</span>`
-      )
-      .join("");
+    const legend =
+      `<span class="legend-item"><span class="line-swatch"></span>Energía</span>` +
+      Object.entries(PERIOD_META)
+        .map(
+          ([key, meta]) =>
+            `<span class="legend-item"><span class="dot" style="background:${meta.color}"></span>${meta.label}</span>`
+        )
+        .join("");
 
     const stats =
       this._config.show_stats && hours.length
@@ -356,6 +394,16 @@ class PvpcCard extends HTMLElement {
       }
     });
 
+    // Línea del precio de energía: la parte "limpia" del coste.
+    const points = hours
+      .map((row, index) => {
+        const cx = padLeft + index * slot + slot / 2;
+        const cy = yPos(this._lineValue(row));
+        return `${cx.toFixed(1)},${cy.toFixed(1)}`;
+      })
+      .join(" ");
+    const energyLine = `<polyline points="${points}" fill="none" stroke="var(--primary-text-color, #000)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.9"><title>Precio de energía (€/kWh)</title></polyline>`;
+
     let labels = "";
     for (let index = 0; index < count; index += 3) {
       const cx = padLeft + index * slot + slot / 2;
@@ -366,7 +414,7 @@ class PvpcCard extends HTMLElement {
     const avgY = yPos(average);
     const avgLine = `<line x1="${padLeft}" y1="${avgY.toFixed(1)}" x2="${width - padRight}" y2="${avgY.toFixed(1)}" stroke="var(--primary-color, #03a9f4)" stroke-width="1.2" stroke-dasharray="5 4" opacity="0.7"/><text x="${width - padRight}" y="${(avgY - 5).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--primary-color, #03a9f4)">media ${fmtNum(average)}</text>`;
 
-    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Gráfica de coste por hora" preserveAspectRatio="xMidYMid meet">${grid}${bars}${avgLine}${labels}</svg>`;
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Gráfica de coste por hora" preserveAspectRatio="xMidYMid meet">${grid}${bars}${energyLine}${avgLine}${labels}</svg>`;
   }
 
   _statsHtml(hours, unit) {
@@ -424,7 +472,6 @@ const STYLES = `
     border-color: var(--primary-color, #03a9f4);
     color: var(--text-primary-color, #fff);
   }
-  .chip:disabled { opacity: 0.4; cursor: default; }
   .chart { margin: 0 -4px; }
   .chart svg { width: 100%; height: auto; display: block; font-family: inherit; }
   .empty, .error {
@@ -435,6 +482,7 @@ const STYLES = `
   .error ha-icon, .empty ha-icon { --mdc-icon-size: 28px; }
   .legend { display: flex; gap: 14px; margin-top: 8px; flex-wrap: wrap; }
   .legend-item { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75em; color: var(--secondary-text-color, #777); }
+  .line-swatch { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--primary-text-color, #000); }
   .note { margin-top: 8px; font-size: 0.75em; color: var(--secondary-text-color, #777); }
   .stats {
     display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;

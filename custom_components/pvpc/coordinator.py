@@ -20,6 +20,12 @@ _LOGGER = logging.getLogger(__name__)
 
 MADRID = ZoneInfo("Europe/Madrid")
 
+# e·sios publica la tarifa del día siguiente a las 22:00 hora peninsular.
+# Programamos un refresco puntual un minuto después para tenerla apenas
+# publicada, además del refresco periódico normal.
+PUBLISH_HOUR = 22
+PUBLISH_REFRESH_DELAY_MIN = 1
+
 WEEKDAY_NAMES = [
     "lunes",
     "martes",
@@ -35,7 +41,8 @@ class PvpcCoordinator(DataUpdateCoordinator):
     """Coordina la descarga y el cálculo de coste por hora.
 
     Mantiene tres días: ayer (referencia), hoy (precio vigente) y mañana
-    (se publica la víspera ~20:45; hasta entonces viene vacío).
+    (se publica a las 22:00; hasta entonces viene vacío). Un refresco
+    puntual a las 22:01 trae la tarifa de mañana apenas publicada.
     """
 
     def __init__(
@@ -53,6 +60,46 @@ class PvpcCoordinator(DataUpdateCoordinator):
         )
         self.client = client
         self.model = model
+        self._stopped = False
+        self._publish_handle = None
+        self._schedule_publish_refresh()
+
+    # ---- refresco programado tras la publicación de las 22:00 ----
+
+    def _seconds_until_next_publish(self) -> float:
+        now = datetime.now(MADRID)
+        target = now.replace(
+            hour=PUBLISH_HOUR,
+            minute=PUBLISH_REFRESH_DELAY_MIN,
+            second=0,
+            microsecond=0,
+        )
+        if now >= target:
+            target += timedelta(days=1)
+        return (target - now).total_seconds()
+
+    def _schedule_publish_refresh(self) -> None:
+        self._publish_handle = self.hass.async_call_later(
+            self._seconds_until_next_publish(),
+            self._async_publish_refresh,
+        )
+
+    async def _async_publish_refresh(self, _now=None) -> None:
+        if self._stopped:
+            return
+        _LOGGER.info(
+            "Refresco programado tras la publicación de las %02d:00",
+            PUBLISH_HOUR,
+        )
+        await self.async_request_refresh()
+        self._schedule_publish_refresh()
+
+    def cancel_publish_refresh(self) -> None:
+        """Cancela el refresco puntual al descargar la entrada."""
+        self._stopped = True
+        if self._publish_handle is not None:
+            self._publish_handle()
+            self._publish_handle = None
 
     async def _async_update_data(self) -> dict:
         now = datetime.now(MADRID)

@@ -21,10 +21,11 @@ total por hora.
   electricidad, IVA, cargos fijos y consumo medio, todos editables desde la
   UI. Valores por defecto validados contra facturas españolas reales de
   2026.
-- **Tarjeta Lovelace `pvpc-card`**: gráfica SVG de coste por hora,
-  coloreada por periodo, con chips de día (ayer/hoy/mañana), estadísticas
-  (media, hora más barata, hora más cara), tooltip por barra y tema de HA
-  (variables CSS oficiales). Sin dependencias externas.
+- **Tarjeta Lovelace `pvpc-card`**: gráfica SVG del coste total por hora
+  (barras coloreadas por periodo) con el precio de energía como línea,
+  chips de día (ayer/hoy/mañana), estadísticas (media, hora más barata,
+  hora más cara), tooltip por barra y tema de HA (variables CSS
+  oficiales). Sin dependencias externas.
 - **Sin dependencias adicionales**: usa `aiohttp`, que ya incluye Home
   Assistant.
 
@@ -109,8 +110,10 @@ todo el día; en laborable P1 = 10:00-14:00 y 18:00-22:00, P2 = 08:00-10:00,
 usa el periodo que emite la API (indicador 1003/1004/1005), que es la
 fuente autorizada; la tabla de horarios queda como respaldo.
 
-Los precios del día D se publican la víspera sobre las 20:45 hora
-peninsular; hasta entonces `tomorrow` viene vacío y la tarjeta lo indica.
+Los precios del día D se publican a las 22:00 hora peninsular. La
+integración programa un refresco puntual a las 22:01 para traer la
+tarifa de mañana apenas publicada. Hasta entonces `tomorrow` viene
+vacío y la tarjeta avisa de que estará disponible a las 22h.
 
 > **Aviso regulatorio**: los peajes, el impuesto y el IVA cambian con la
 > regulación. Los valores por defecto están validados contra facturas

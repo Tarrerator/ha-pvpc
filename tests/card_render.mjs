@@ -104,13 +104,16 @@ assert.equal(
   24,
   "debe dibujar 24 barras"
 );
+assert.ok(html.includes("<polyline"), "debe dibujar la línea de energía");
+assert.ok(html.includes(">Energía</span>"), "debe incluir Energía en la leyenda");
 assert.ok(html.includes("Hoy"), "debe incluir el chip Hoy");
 assert.ok(html.includes("Mañana"), "debe incluir el chip Mañana");
+assert.ok(!html.includes("disabled"), "los chips nunca deben deshabilitarse");
 assert.ok(html.includes("media"), "debe incluir la línea de media");
 assert.ok(html.includes("Más barata"), "debe incluir estadísticas");
 assert.ok(html.includes("P1 punta"), "debe incluir la leyenda P1");
 assert.ok(html.includes("<title>"), "debe incluir tooltips");
-console.log("  ok  modo price: 24 barras, chips, media, stats y leyenda");
+console.log("  ok  modo price: 24 barras, línea de energía, chips, media, stats y leyenda");
 
 // Modo coste: valores en €/h.
 card.setConfig({ mode: "cost", consumption_kw: 0.9 });
@@ -145,5 +148,41 @@ console.log("  ok  sin datos: mensaje orientativo");
 // Configuración inválida.
 assert.throws(() => card.setConfig(null), /configuración/);
 console.log("  ok  configuración nula lanza error");
+
+// Mañana vacía antes de las 22h: aviso de publicación.
+const hourMadrid = () => {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Europe/Madrid",
+    hour: "numeric",
+    hour12: false,
+  }).formatToParts(new Date());
+  return parseInt(parts.find((p) => p.type === "hour").value, 10) % 24;
+};
+const hassMananaVacia = {
+  states: {
+    "sensor.pvpc_price": {
+      state: "0.15",
+      attributes: { today: makeDay(0), tomorrow: [], yesterday: [] },
+    },
+  },
+};
+card.setConfig({ days: ["today", "tomorrow"] });
+card.hass = hassMananaVacia;
+card._selected = "tomorrow";
+card._render();
+html = card._shadow.innerHTML;
+if (hourMadrid() < 22) {
+  assert.ok(
+    html.includes("La previsión para mañana estará disponible a las 22h"),
+    "antes de las 22h debe avisar de la hora de publicación"
+  );
+  console.log("  ok  mañana vacía antes de las 22h: aviso de publicación");
+} else {
+  assert.ok(
+    html.includes("Aún no hay precios publicados"),
+    "después de las 22h debe mostrar el aviso genérico"
+  );
+  console.log("  ok  mañana vacía después de las 22h: aviso genérico");
+}
 
 console.log("\nRender de pvpc-card verificado sin navegador.");

@@ -61,6 +61,9 @@ async def _async_update_listener(
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a PVPC config entry."""
+    coordinator = hass.data.get(DOMAIN, {}).get(entry.entry_id)
+    if coordinator is not None:
+        coordinator.cancel_publish_refresh()
     unload_ok = await hass.config_entries.async_unload_platforms(
         entry, PLATFORMS
     )
