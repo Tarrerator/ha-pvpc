@@ -1,0 +1,13 @@
+{
+  "domain": "pvpc",
+  "name": "PVPC (e·sios)",
+  "codeowners": ["@Tarrerator"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/Tarrerator/ha-pvpc",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/Tarrerator/ha-pvpc/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

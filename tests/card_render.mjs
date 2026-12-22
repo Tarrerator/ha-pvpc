@@ -1,0 +1,149 @@
+/**
+ * Test de render de pvpc-card.js sin navegador.
+ *
+ * Ejecutar desde la raíz del repositorio::
+ *
+ *     node tests/card_render.mjs
+ *
+ * Carga el script de la tarjeta con stubs mínimos de HTMLElement y
+ * customElements, inyecta datos simulados y comprueba que el HTML
+ * generado contiene la gráfica, las barras y los elementos esperados.
+ */
+
+import { readFileSync } from "node:fs";
+import { strict as assert } from "node:assert";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const source = readFileSync(
+  path.join(__dirname, "..", "pvpc-card.js"),
+  "utf8"
+);
+
+// Stubs mínimos del DOM para evaluar el script de la tarjeta.
+globalThis.window = { customCards: [] };
+globalThis.customElements = { define: () => {} };
+globalThis.HTMLElement = class {
+  attachShadow() {
+    return { innerHTML: "", querySelectorAll: () => [] };
+  }
+};
+
+const PvpcCard = eval(`${source}\n;PvpcCard;`);
+
+// ---- datos simulados ------------------------------------------------------
+
+const TOLLS = { P1: 0.097553, P2: 0.029267, P3: 0.003292 };
+const TAX = 1.0511269632;
+const VAT = 1.21;
+
+function periodOfHour(hour) {
+  if (hour >= 0 && hour < 8) return "P3";
+  if (hour < 10) return "P2";
+  if (hour < 14) return "P1";
+  if (hour < 18) return "P2";
+  if (hour < 22) return "P1";
+  return "P2";
+}
+
+function makeDay(seed) {
+  const hours = [];
+  for (let i = 0; i < 24; i += 1) {
+    const period = periodOfHour(i);
+    let energy =
+      0.12 +
+      0.09 * Math.sin(((i - 5) / 24) * 2 * Math.PI) +
+      0.05 * Math.sin(i / 1.7 + seed);
+    energy = Math.min(0.35, Math.max(0.03, energy));
+    const total = (energy + TOLLS[period]) * TAX * VAT;
+    hours.push({
+      hour: `${String(i).padStart(2, "0")}:00`,
+      period,
+      period_name: { P1: "punta", P2: "llano", P3: "valle" }[period],
+      eur_mwh: Math.round(energy * 1000 * 100) / 100,
+      eur_kwh: Math.round(energy * 100000) / 100000,
+      total_kwh: Math.round(total * 100000) / 100000,
+      eur_per_hour: Math.round(total * 0.9 * 10000) / 10000,
+    });
+  }
+  return hours;
+}
+
+const hass = {
+  states: {
+    "sensor.pvpc_price": {
+      state: "0.15",
+      attributes: {
+        today: makeDay(0),
+        tomorrow: makeDay(3),
+        yesterday: makeDay(-2),
+        updated_at: new Date().toISOString(),
+        today_stats: {
+          hours: 24,
+          avg_total_kwh: 0.25,
+          min: { hour: "04:00", total_kwh: 0.12 },
+          max: { hour: "20:00", total_kwh: 0.4 },
+        },
+      },
+    },
+  },
+};
+
+// ---- assertions -------------------------------------------------------------
+
+const card = new PvpcCard();
+
+card.setConfig({});
+card.hass = hass;
+let html = card._shadow.innerHTML;
+
+assert.ok(html.includes("<svg"), "debe generar un SVG");
+assert.equal(
+  (html.match(/<rect/g) || []).length,
+  24,
+  "debe dibujar 24 barras"
+);
+assert.ok(html.includes("Hoy"), "debe incluir el chip Hoy");
+assert.ok(html.includes("Mañana"), "debe incluir el chip Mañana");
+assert.ok(html.includes("media"), "debe incluir la línea de media");
+assert.ok(html.includes("Más barata"), "debe incluir estadísticas");
+assert.ok(html.includes("P1 punta"), "debe incluir la leyenda P1");
+assert.ok(html.includes("<title>"), "debe incluir tooltips");
+console.log("  ok  modo price: 24 barras, chips, media, stats y leyenda");
+
+// Modo coste: valores en €/h.
+card.setConfig({ mode: "cost", consumption_kw: 0.9 });
+card.hass = hass;
+html = card._shadow.innerHTML;
+assert.ok(html.includes("€/h"), "modo cost debe usar €/h");
+assert.ok(html.includes("consumo medio"), "debe avisar del consumo medio");
+console.log("  ok  modo cost: unidades €/h y nota de consumo");
+
+// Entidad inexistente: mensaje de error amable.
+card.setConfig({ entity: "sensor.no_existe" });
+card.hass = hass;
+html = card._shadow.innerHTML;
+assert.ok(html.includes("no encontrada"), "debe avisar de entidad ausente");
+console.log("  ok  entidad ausente: mensaje de error");
+
+// Entidad sin datos horarios.
+const hassSinDatos = {
+  states: {
+    "sensor.pvpc_price": { state: "unavailable", attributes: {} },
+  },
+};
+card.setConfig({});
+card.hass = hassSinDatos;
+html = card._shadow.innerHTML;
+assert.ok(
+  html.includes("no trae datos horarios"),
+  "debe avisar de entidad sin datos"
+);
+console.log("  ok  sin datos: mensaje orientativo");
+
+// Configuración inválida.
+assert.throws(() => card.setConfig(null), /configuración/);
+console.log("  ok  configuración nula lanza error");
+
+console.log("\nRender de pvpc-card verificado sin navegador.");

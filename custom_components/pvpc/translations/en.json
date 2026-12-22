@@ -1,0 +1,61 @@
+{
+  "config": {
+    "abort": {
+      "single_instance_allowed": "A PVPC configuration already exists on this instance."
+    },
+    "error": {
+      "cannot_connect": "Could not reach the e·sios API. Check connectivity and try again.",
+      "invalid_auth": "e·sios rejected the token (HTTP 401/403). Request a new one at https://www.esios.ree.es/es/token"
+    },
+    "step": {
+      "user": {
+        "data": {
+          "geo": "Electricity market",
+          "token": "e·sios token"
+        },
+        "data_description": {
+          "geo": "Territory whose hourly prices will be fetched.",
+          "token": "Free personal e·sios token (arrives by email in 1-2 minutes)."
+        },
+        "description": "Set up access to the e·sios API (Red Eléctrica de España) for the PVPC 2.0TD hourly price.",
+        "title": "PVPC (e·sios)"
+      }
+    }
+  },
+  "entity_sensor": {
+    "cost": {
+      "name": "PVPC cost"
+    },
+    "price": {
+      "name": "PVPC price"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "consumption_kw": "Average consumption (kW)",
+          "fixed_daily": "Fixed charges (€/day)",
+          "tax_rate": "Electricity tax (%)",
+          "toll_p1": "P1 peak toll (€/kWh)",
+          "toll_p2": "P2 off-peak toll (€/kWh)",
+          "toll_p3": "P3 valley toll (€/kWh)",
+          "update_interval": "Update interval (min)",
+          "vat_rate": "VAT (%)"
+        },
+        "data_description": {
+          "consumption_kw": "Optional. Average power to estimate the hourly cost in €/h.",
+          "fixed_daily": "Contracted power + social bonus + meter, in €/day.",
+          "tax_rate": "Electricity tax. Current regime A: 5.11269632 %.",
+          "toll_p1": "Peak period energy toll. Change it if your bill shows different values.",
+          "toll_p2": "Off-peak period energy toll.",
+          "toll_p3": "Valley period energy toll.",
+          "update_interval": "Minutes between e·sios downloads (minimum 5).",
+          "vat_rate": "Applied VAT. Standard: 21 %."
+        },
+        "description": "Cost model applied on top of the market price. Default values are validated against Spanish bills from 2026; adjust them to your bill.",
+        "title": "PVPC options"
+      }
+    }
+  }
+}
