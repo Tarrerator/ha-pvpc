@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
     UpdateFailed,
@@ -79,7 +80,8 @@ class PvpcCoordinator(DataUpdateCoordinator):
         return (target - now).total_seconds()
 
     def _schedule_publish_refresh(self) -> None:
-        self._publish_handle = self.hass.async_call_later(
+        self._publish_handle = async_call_later(
+            self.hass,
             self._seconds_until_next_publish(),
             self._async_publish_refresh,
         )
