@@ -54,21 +54,22 @@ La alta valida el token con una descarga real antes de guardarlo.
 
 ### Tarjeta Lovelace
 
-Si instalaste la integración desde HACS, el repositorio completo queda en
-`www/community/ha-pvpc/`. Añade el recurso como módulo:
+HACS solo instala el `custom_components/` de la integración. El JS de la
+tarjeta, que vive en la raíz del repositorio, no se publica en
+`/hacsfiles/` ni en `www/community/`, así que añade el recurso vía jsDelivr:
 
 1. Ajustes → Dashboards → ⋮ → **Recursos**.
-2. Añadir recurso → URL `/hacsfiles/ha-pvpc/pvpc-card.js`, tipo
-   *Módulo JavaScript*.
+2. Añadir recurso → URL
+   `https://cdn.jsdelivr.net/gh/Tarrerator/ha-pvpc@main/pvpc-card.js`,
+   tipo *Módulo JavaScript*.
 3. En cualquier dashboard, Añadir tarjeta → busca **PVPC cost card**.
 
-Alternativa sin HACS, vía jsDelivr:
+Para fijar versión, sustituye `@main` por la etiqueta del release (por
+ejemplo `@v0.2.3`): las etiquetas son inmutables y jsDelivr las sirve al
+instante. `@main` se cachea hasta unas 12 horas.
 
-```yaml
-resources:
-  - type: module
-    url: https://cdn.jsdelivr.net/gh/Tarrerator/ha-pvpc@main/pvpc-card.js
-```
+Alternativa sin CDN: copia `pvpc-card.js` del release a `/config/www/` y
+apunta el recurso a `/local/pvpc-card.js`.
 
 ## Configuración de la tarjeta
 
