@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from homeassistant.core import HomeAssistant
@@ -124,7 +124,7 @@ class PvpcCoordinator(DataUpdateCoordinator):
             )
         return data
 
-    def _build_day(self, hours: dict, day: datetime) -> dict:
+    def _build_day(self, hours: dict, day: date) -> dict:
         """Convierte las horas crudas en filas con coste total aplicado."""
         rows = []
         for hour_key in sorted(hours):
@@ -165,7 +165,7 @@ class PvpcCoordinator(DataUpdateCoordinator):
             }
 
         return {
-            "date": day.date().isoformat(),
+            "date": day.isoformat(),
             "weekday": WEEKDAY_NAMES[day.weekday()],
             "hours": rows,
             "stats": stats,

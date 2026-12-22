@@ -155,6 +155,9 @@ Precio de mañana para preparar automatizaciones:
 # Tests del modelo de coste (sin dependencias)
 python3 tests/test_cost.py
 
+# Tests del coordinator (con stubs de Home Assistant)
+python3 tests/test_coordinator.py
+
 # Test de render de la tarjeta (sin navegador)
 node tests/card_render.mjs
 ```
@@ -164,7 +167,7 @@ node tests/card_render.mjs
 ```
 custom_components/pvpc/   Integración (config flow, coordinator, sensores)
 pvpc-card.js              Tarjeta Lovelace (HTML5 + SVG, sin dependencias)
-tests/                    Tests del modelo de coste y del render
+tests/                    Tests del coste, del coordinator y del render
 hacs.json                 Metadatos HACS
 ```
 
