@@ -12,7 +12,7 @@ Lovelace de coste por hora.
   periodo (energía + cargos) y línea con el precio de energía, estadísticas
   y chips de día. Sin dependencias.
 
-Requiere un token gratuito de e·sios:
+Requiere Home Assistant 2026.9 o superior y un token gratuito de e·sios:
 [https://www.esios.ree.es/es/token](https://www.esios.ree.es/es/token)
 
 Documentación completa en el [README](https://github.com/Tarrerator/ha-pvpc).

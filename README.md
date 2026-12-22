@@ -29,6 +29,14 @@ total por hora.
 - **Sin dependencias adicionales**: usa `aiohttp`, que ya incluye Home
   Assistant.
 
+## Requisitos
+
+- Home Assistant **2026.9 o superior**. El config flow usa `probatio`,
+  la librería de validación del core que sustituyó a voluptuous; en
+  versiones anteriores el flujo de configuración falla con
+  `400: Bad Request`. Verificado en 2026.12.3.
+- Token de e·sios (gratuito): [https://www.esios.ree.es/es/token](https://www.esios.ree.es/es/token)
+
 ## Instalación
 
 ### Integración (HACS)

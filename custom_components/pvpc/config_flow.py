@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-import voluptuous as vol
+import probatio
 
 from homeassistant.config_entries import (
     ConfigEntry,
@@ -82,13 +82,15 @@ class PvpcConfigFlow(ConfigFlow, domain=DOMAIN):
                     data={CONF_TOKEN: token, CONF_GEO: geo},
                 )
 
+        # Los selectores de HA 2026.9+ exigen option values como str;
+        # el id de geo se convierte a int al guardar la entrada.
         geo_options = [
-            {"value": geo_id, "label": name} for geo_id, name in GEOS.items()
+            {"value": str(geo_id), "label": name} for geo_id, name in GEOS.items()
         ]
-        schema = vol.Schema(
+        schema = probatio.Schema(
             {
-                vol.Required(CONF_TOKEN): selector.TextSelector(),
-                vol.Optional(CONF_GEO, default=DEFAULT_GEO): selector.SelectSelector(
+                probatio.Required(CONF_TOKEN): selector.TextSelector(),
+                probatio.Optional(CONF_GEO, default=str(DEFAULT_GEO)): selector.SelectSelector(
                     selector.SelectSelectorConfig(options=geo_options)
                 ),
             }
@@ -111,35 +113,41 @@ class PvpcOptionsFlow(OptionsFlow):
             val = current.get(key, fallback)
             return fallback if val in (None, "") else val
 
-        schema = vol.Schema(
+        pct = probatio.All(probatio.Coerce(float), probatio.Range(min=0, max=1))
+        rate = probatio.All(probatio.Coerce(float), probatio.Range(min=0, max=100))
+
+        schema = probatio.Schema(
             {
-                vol.Optional(
+                probatio.Optional(
                     CONF_TOLL_P1, default=default(CONF_TOLL_P1, DEFAULT_TOLL_P1)
-                ): vol.All(vol.Coerce(float), vol.Range(min=0, max=1)),
-                vol.Optional(
+                ): pct,
+                probatio.Optional(
                     CONF_TOLL_P2, default=default(CONF_TOLL_P2, DEFAULT_TOLL_P2)
-                ): vol.All(vol.Coerce(float), vol.Range(min=0, max=1)),
-                vol.Optional(
+                ): pct,
+                probatio.Optional(
                     CONF_TOLL_P3, default=default(CONF_TOLL_P3, DEFAULT_TOLL_P3)
-                ): vol.All(vol.Coerce(float), vol.Range(min=0, max=1)),
-                vol.Optional(
+                ): pct,
+                probatio.Optional(
                     CONF_TAX_RATE, default=default(CONF_TAX_RATE, DEFAULT_TAX_RATE)
-                ): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
-                vol.Optional(
+                ): rate,
+                probatio.Optional(
                     CONF_VAT_RATE, default=default(CONF_VAT_RATE, DEFAULT_VAT_RATE)
-                ): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
-                vol.Optional(
+                ): rate,
+                probatio.Optional(
                     CONF_FIXED_DAILY,
                     default=default(CONF_FIXED_DAILY, DEFAULT_FIXED_DAILY),
-                ): vol.All(vol.Coerce(float), vol.Range(min=0)),
-                vol.Optional(
+                ): probatio.All(probatio.Coerce(float), probatio.Range(min=0)),
+                probatio.Optional(
                     CONF_CONSUMPTION_KW,
                     default=default(CONF_CONSUMPTION_KW, ""),
-                ): vol.Any(vol.All(vol.Coerce(float), vol.Range(min=0, max=100)), ""),
-                vol.Optional(
+                ): probatio.Any(
+                    probatio.All(probatio.Coerce(float), probatio.Range(min=0, max=100)),
+                    "",
+                ),
+                probatio.Optional(
                     CONF_UPDATE_INTERVAL,
                     default=default(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL),
-                ): vol.All(vol.Coerce(int), vol.Range(min=5, max=1440)),
+                ): probatio.All(probatio.Coerce(int), probatio.Range(min=5, max=1440)),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema)
