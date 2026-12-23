@@ -34,6 +34,7 @@
     "step": {
       "init": {
         "data": {
+          "company": "Comercializadora",
           "consumption_kw": "Consumo medio (kW)",
           "fixed_daily": "Custos fixos (€/día)",
           "tax_rate": "Imposto electricidade (%)",
@@ -44,6 +45,7 @@
           "vat_rate": "IVA (%)"
         },
         "data_description": {
+          "company": "Escolla a súa comercializadora: os seus valores énchense e bloquéanse. «Personalizado» liberaralos; «Promedio» usa a media da táboa.",
           "consumption_kw": "Opcional. Potencia media para estimar o custo horario en €/h.",
           "fixed_daily": "Potencia contratada + bono social + contador, en €/día.",
           "tax_rate": "Imposto da electricidade. Réxime A vixente: 5,11269632 %.",

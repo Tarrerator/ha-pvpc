@@ -8,6 +8,7 @@ PLATFORMS = ["sensor"]
 CONF_TOKEN = "token"
 CONF_GEO = "geo"
 CONF_UPDATE_INTERVAL = "update_interval"
+CONF_COMPANY = "company"
 CONF_TOLL_P1 = "toll_p1"
 CONF_TOLL_P2 = "toll_p2"
 CONF_TOLL_P3 = "toll_p3"
@@ -36,12 +37,14 @@ DEFAULT_GEO = 8741
 
 # Modelo de coste por defecto, validado contra facturas españolas reales
 # (ene-nov 2026, PVPC 2.0TD península). Cambian con la regulación:
-# ajústalos en Opciones cuando cambie tu factura.
-DEFAULT_TOLL_P1 = 0.097553  # peaje de energía P1 punta, €/kWh
-DEFAULT_TOLL_P2 = 0.029267  # peaje de energía P2 llano, €/kWh
-DEFAULT_TOLL_P3 = 0.003292  # peaje de energía P3 valle, €/kWh
-DEFAULT_TAX_RATE = 5.11269632  # impuesto de la electricidad, % (régimen A)
+# ajústalos en Opciones cuando cambie tu factura. Corresponden a las
+# categorías oficiales de factura de la CNMC; ver companies.json.
+DEFAULT_TOLL_P1 = 0.097553  # costes regulados P1 punta (peajes+cargos), €/kWh
+DEFAULT_TOLL_P2 = 0.029267  # costes regulados P2 llano (peajes+cargos), €/kWh
+DEFAULT_TOLL_P3 = 0.003292  # costes regulados P3 valle (peajes+cargos), €/kWh
+DEFAULT_TAX_RATE = 5.11269632  # impuesto especial de la electricidad, % (régimen A)
 DEFAULT_VAT_RATE = 21.0  # IVA general, %
-DEFAULT_FIXED_DAILY = 0.354  # cargos fijos ≈ €/día (potencia+bono+contador)
+DEFAULT_FIXED_DAILY = 0.354  # término fijo ≈ €/día (potencia+margen+bono+contador)
+DEFAULT_COMPANY = "gas_power"  # compañía de la mini-db usada como defecto
 
 DEFAULT_UPDATE_INTERVAL = 30  # minutos entre sondeos; solo descarga si hay datos nuevos

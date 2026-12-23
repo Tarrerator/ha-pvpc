@@ -24,12 +24,23 @@ const source = readFileSync(
 // Stubs mínimos del DOM para evaluar el script de la tarjeta.
 globalThis.window = { customCards: [] };
 globalThis.customElements = { define: () => {} };
+function makeStubEl() {
+  return {
+    innerHTML: "",
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    addEventListener: () => {},
+  };
+}
 globalThis.HTMLElement = class {
   attachShadow() {
+    const main = makeStubEl();
+    const dlg = makeStubEl();
     return {
       innerHTML: "",
+      querySelector: (sel) =>
+        sel === ".card-main" ? main : sel === ".dialog-host" ? dlg : null,
       querySelectorAll: () => [],
-      querySelector: () => null,
     };
   }
 };
@@ -100,7 +111,7 @@ const card = new PvpcCard();
 
 card.setConfig({});
 card.hass = hass;
-let html = card._shadow.innerHTML;
+let html = card._main.innerHTML;
 
 assert.ok(html.includes("<svg"), "debe generar un SVG");
 // 24 horas x (base + copa) + 1 columna de la hora actual = 49 rects.
@@ -161,7 +172,7 @@ console.log("  ok  modo price: barras base+copa, divisors, chips, media, stats y
 // Modo coste: valores en €/h.
 card.setConfig({ mode: "cost", consumption_kw: 0.9 });
 card.hass = hass;
-html = card._shadow.innerHTML;
+html = card._main.innerHTML;
 assert.ok(html.includes("€/h"), "modo cost debe usar €/h");
 assert.ok(html.includes("consumo medio"), "debe avisar del consumo medio");
 console.log("  ok  modo cost: unidades €/h y nota de consumo");
@@ -169,7 +180,7 @@ console.log("  ok  modo cost: unidades €/h y nota de consumo");
 // Entidad inexistente: mensaje de error amable.
 card.setConfig({ entity: "sensor.no_existe" });
 card.hass = hass;
-html = card._shadow.innerHTML;
+html = card._main.innerHTML;
 assert.ok(html.includes("no encontrada"), "debe avisar de entidad ausente");
 console.log("  ok  entidad ausente: mensaje de error");
 
@@ -181,7 +192,7 @@ const hassSinDatos = {
 };
 card.setConfig({});
 card.hass = hassSinDatos;
-html = card._shadow.innerHTML;
+html = card._main.innerHTML;
 assert.ok(
   html.includes("no trae datos horarios"),
   "debe avisar de entidad sin datos"
@@ -213,7 +224,7 @@ card.setConfig({ days: ["today", "tomorrow"] });
 card.hass = hassMananaVacia;
 card._selected = "tomorrow";
 card._render();
-html = card._shadow.innerHTML;
+html = card._main.innerHTML;
 if (hourMadrid() < 21) {
   assert.ok(
     html.includes(
@@ -249,22 +260,112 @@ card._selected = "today";
 const hassCa = { ...hass, language: "ca" };
 card.setConfig({});
 card.hass = hassCa;
-html = card._shadow.innerHTML;
+html = card._main.innerHTML;
 assert.ok(html.includes("Avui"), "catalán: chip Avui");
 assert.ok(html.includes("P2 plana"), "catalán: periodo P2 plana");
 assert.ok(html.includes("ara ·"), "catalán: etiqueta de la hora actual");
 const hassVal = { ...hass, language: "val" };
 card.hass = hassVal;
-html = card._shadow.innerHTML;
+html = card._main.innerHTML;
 assert.ok(html.includes("Avui"), "valenciano encadena con el catalán");
 const hassEu = { ...hass, language: "eu" };
 card.hass = hassEu;
-html = card._shadow.innerHTML;
+html = card._main.innerHTML;
 assert.ok(html.includes("Gaur"), "euskara: chip Gaur");
 const hassGl = { ...hass, language: "gl" };
 card.hass = hassGl;
-html = card._shadow.innerHTML;
+html = card._main.innerHTML;
 assert.ok(html.includes("Hoxe"), "galego: chip Hoxe");
 console.log("  ok  i18n: ca, val, eu y gl traducen la tarjeta");
+
+// ---- v0.5.0: diálogo estable, mini-db de compañías y categorías CNMC ----
+
+// El cuerpo se pinta en .card-main; el diálogo vive en su propio
+// contenedor, de modo que repintar la tarjeta no roba el foco.
+card.setConfig({});
+card.hass = hass;
+card._selected = "today";
+card._opt = null;
+card._render();
+assert.ok(
+  card._main.innerHTML.includes("<svg"),
+  "el cuerpo de la tarjeta se pinta en .card-main"
+);
+assert.ok(
+  !card._main.innerHTML.includes("overlay"),
+  "el diálogo no debe formar parte del HTML del cuerpo"
+);
+assert.equal(card._dlgHost.innerHTML, "", "sin opciones abiertas, el diálogo está vacío");
+
+// Resolución de la mini-db embebida en la tarjeta.
+assert.equal(card._companyValues("custom"), null, "«custom» no resuelve valores");
+const gpValues = card._companyValues("gas_power");
+assert.ok(gpValues && gpValues.toll_p1 === 0.097553, "gas_power resuelve sus peajes");
+assert.deepEqual(
+  card._companyValues("average"),
+  gpValues,
+  "con una sola compañía, el promedio coincide con sus valores"
+);
+
+// Paridad entre la mini-db embebida y companies.json del backend.
+const dbMatch = source.match(
+  /\/\* companies-json-begin \*\/([\s\S]*?)\/\* companies-json-end \*\//
+);
+assert.ok(dbMatch, "el script debe exponer la mini-db entre marcadores");
+const embedded = JSON.parse(dbMatch[1]);
+const backendDb = JSON.parse(
+  readFileSync(
+    path.join(__dirname, "..", "custom_components", "pvpc", "companies.json"),
+    "utf8"
+  )
+);
+assert.deepEqual(embedded, backendDb, "la mini-db de la tarjeta debe coincidir con companies.json");
+
+// Diálogo con compañía elegida: desplegable, campos bloqueados y grupos CNMC.
+card._opt = {
+  phase: "form",
+  flowId: "x",
+  step: {},
+  values: {
+    company: "gas_power",
+    toll_p1: "0.097553",
+    toll_p2: "0.029267",
+    toll_p3: "0.003292",
+    tax_rate: "5.11269632",
+    vat_rate: "21",
+    fixed_daily: "0.354",
+    consumption_kw: "0.9",
+    update_interval: "30",
+  },
+  formErrors: null,
+};
+card._renderDialog();
+let dlg = card._dlgHost.innerHTML;
+assert.ok(
+  dlg.includes('data-opt-key="company"'),
+  "el diálogo debe traer el desplegable de compañía"
+);
+assert.ok(
+  dlg.includes("Gas &amp; Power, S.A."),
+  "el desplegable debe listar la compañía de la mini-db"
+);
+assert.ok(dlg.includes("Promedio"), "el desplegable debe incluir «Promedio»");
+assert.ok(dlg.includes("Personalizado"), "el desplegable debe incluir «Personalizado»");
+assert.equal(
+  (dlg.match(/ disabled/g) || []).length,
+  6,
+  "con compañía elegida, los 6 campos de la mini-db se bloquean"
+);
+assert.ok(dlg.includes("Costes regulados"), "debe agrupar los costes regulados (CNMC)");
+assert.ok(dlg.includes("Impuestos"), "debe agrupar los impuestos (CNMC)");
+assert.ok(dlg.includes("Término fijo y cargos"), "debe agrupar el término fijo");
+assert.ok(dlg.includes("Estimación y refresco"), "debe agrupar estimación y refresco");
+
+// «Personalizado» libera los campos.
+card._opt.values.company = "custom";
+card._renderDialog();
+dlg = card._dlgHost.innerHTML;
+assert.ok(!dlg.includes(" disabled"), "en «Personalizado» ningún campo debe bloquearse");
+console.log("  ok  v0.5.0: diálogo estable, mini-db, categorías CNMC y bloqueo por compañía");
 
 console.log("\nRender de pvpc-card verificado sin navegador.");

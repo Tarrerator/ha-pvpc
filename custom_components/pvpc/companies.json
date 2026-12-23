@@ -1,0 +1,17 @@
+{
+  "updated": "2026-12-23",
+  "source": "Categorías oficiales de factura de la CNMC (cnmc.es/gl/node/406175); valores validados contra facturas reales ene-nov 2026",
+  "companies": [
+    {
+      "id": "gas_power",
+      "name": "Gas & Power, S.A.",
+      "toll_p1": 0.097553,
+      "toll_p2": 0.029267,
+      "toll_p3": 0.003292,
+      "tax_rate": 5.11269632,
+      "vat_rate": 21.0,
+      "fixed_daily": 0.354,
+      "note": "PVPC 2.0TD, península, 3,5 kW. Cargos fijos: potencia contratada, margen de comercialización, financiación del bono social y alquiler del contador."
+    }
+  ]
+}

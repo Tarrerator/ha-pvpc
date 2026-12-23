@@ -34,6 +34,7 @@
     "step": {
       "init": {
         "data": {
+          "company": "Comercialitzadora",
           "consumption_kw": "Consum mitjà (kW)",
           "fixed_daily": "Càrrecs fixos (€/dia)",
           "tax_rate": "Impost electricitat (%)",
@@ -44,6 +45,7 @@
           "vat_rate": "IVA (%)"
         },
         "data_description": {
+          "company": "Tria la teva comercialitzadora: els seus valors s'omplen i es bloquegen. «Personalitzat» els allibera; «Promig» fa servir la mitjana de la taula.",
           "consumption_kw": "Opcional. Potència mitjana per estimar el cost horario en €/h.",
           "fixed_daily": "Potència contractada + bon social + comptador, en €/dia.",
           "tax_rate": "Impost de l'electricitat. Règim A vigent: 5,11269632 %.",

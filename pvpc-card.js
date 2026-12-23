@@ -24,7 +24,7 @@
  *   - Traducciones: castellano, inglés, catalán, gallego y euskara.
  */
 
-const PVPC_CARD_VERSION = "0.4.0";
+const PVPC_CARD_VERSION = "0.5.0";
 const DEFAULT_ENTITY = "sensor.pvpc_price";
 // El mercado diario cierra a las 20:00 y e·sios publica la tarifa del
 // día siguiente sobre las 20:15; la integración consulta una sola vez
@@ -42,6 +42,50 @@ const DAY_ORDER = ["yesterday", "today", "tomorrow"];
 
 // Campos del flujo de opciones de la integración (mismo orden y claves
 // que PvpcOptionsFlow en custom_components/pvpc/config_flow.py).
+// Agrupados según las categorías oficiales de factura de la CNMC:
+// costes regulados (peajes de acceso y cargos), impuestos, término fijo
+// y cargos, y estimación/refresco. La energía de mercado no se configura
+// aquí: llega del mercado vía e·sios.
+const OPTION_GROUPS = [
+  { key: "grp_regulada", fields: ["toll_p1", "toll_p2", "toll_p3"] },
+  { key: "grp_impuestos", fields: ["tax_rate", "vat_rate"] },
+  { key: "grp_fijos", fields: ["fixed_daily"] },
+  { key: "grp_estimacion", fields: ["consumption_kw", "update_interval"] },
+];
+
+// Claves numéricas que gestiona la mini-db de compañías (companies.json).
+const COMPANY_KEYS = [
+  "toll_p1",
+  "toll_p2",
+  "toll_p3",
+  "tax_rate",
+  "vat_rate",
+  "fixed_daily",
+];
+
+// Mini-db de referencia: mismo contenido que
+// custom_components/pvpc/companies.json (test de paridad en tests/).
+const COMPANIES_DB = /* companies-json-begin */
+{
+  "updated": "2026-12-23",
+  "source": "Categorías oficiales de factura de la CNMC (cnmc.es/gl/node/406175); valores validados contra facturas reales ene-nov 2026",
+  "companies": [
+    {
+      "id": "gas_power",
+      "name": "Gas & Power, S.A.",
+      "toll_p1": 0.097553,
+      "toll_p2": 0.029267,
+      "toll_p3": 0.003292,
+      "tax_rate": 5.11269632,
+      "vat_rate": 21.0,
+      "fixed_daily": 0.354,
+      "note": "PVPC 2.0TD, península, 3,5 kW. Cargos fijos: potencia contratada, margen de comercialización, financiación del bono social y alquiler del contador."
+    }
+  ]
+}
+/* companies-json-end */
+;
+
 const OPTION_FIELDS = [
   { key: "toll_p1", step: 0.000001 },
   { key: "toll_p2", step: 0.000001 },
@@ -102,6 +146,15 @@ const I18N = {
     opt_fixed_daily: "Cargos fijos (€/día)",
     opt_consumption_kw: "Consumo medio (kW)",
     opt_update_interval: "Intervalo de actualización (min)",
+    opt_company: "Comercializadora",
+    opt_company_average: "Promedio (media de la tabla)",
+    opt_company_custom: "Personalizado",
+    opt_company_hint:
+      "Al elegir una compañía se rellenan y bloquean los valores; «Personalizado» los libera.",
+    grp_regulada: "Costes regulados (peajes de acceso y cargos)",
+    grp_impuestos: "Impuestos",
+    grp_fijos: "Término fijo y cargos",
+    grp_estimacion: "Estimación y refresco",
     config_error: "pvpc-card: se requiere un objeto de configuración",
   },
   en: {
@@ -149,6 +202,15 @@ const I18N = {
     opt_fixed_daily: "Fixed charges (€/day)",
     opt_consumption_kw: "Average consumption (kW)",
     opt_update_interval: "Update interval (min)",
+    opt_company: "Supplier",
+    opt_company_average: "Average (mean of the table)",
+    opt_company_custom: "Custom",
+    opt_company_hint:
+      "Choosing a company fills and locks the values; «Custom» unlocks them.",
+    grp_regulada: "Regulated costs (access tolls and charges)",
+    grp_impuestos: "Taxes",
+    grp_fijos: "Fixed term and charges",
+    grp_estimacion: "Estimation and refresh",
     config_error: "pvpc-card: a configuration object is required",
   },
   ca: {
@@ -196,6 +258,15 @@ const I18N = {
     opt_fixed_daily: "Càrrecs fixos (€/dia)",
     opt_consumption_kw: "Consum mitjà (kW)",
     opt_update_interval: "Interval d'actualització (min)",
+    opt_company: "Comercialitzadora",
+    opt_company_average: "Promig (mitjana de la taula)",
+    opt_company_custom: "Personalitzat",
+    opt_company_hint:
+      "En triar una companyia els valors s'omplen i es bloquegen; «Personalitzat» els allibera.",
+    grp_regulada: "Costos regulats (peatges d'accés i càrrecs)",
+    grp_impuestos: "Impostos",
+    grp_fijos: "Termes fix i càrrecs",
+    grp_estimacion: "Estimació i refresc",
     config_error: "pvpc-card: cal un objecte de configuració",
   },
   gl: {
@@ -243,6 +314,15 @@ const I18N = {
     opt_fixed_daily: "Custos fixos (€/día)",
     opt_consumption_kw: "Consumo medio (kW)",
     opt_update_interval: "Intervalo de actualización (min)",
+    opt_company: "Comercializadora",
+    opt_company_average: "Promedio (media da táboa)",
+    opt_company_custom: "Personalizado",
+    opt_company_hint:
+      "Ao escoller unha compañía os valores énchense e bloquéanse; «Personalizado» liberaralos.",
+    grp_regulada: "Costes regulados (peaxes de acceso e custos)",
+    grp_impuestos: "Impostos",
+    grp_fijos: "Termo fixo e custos",
+    grp_estimacion: "Estimación e refresco",
     config_error: "pvpc-card: precísase un obxecto de configuración",
   },
   eu: {
@@ -290,6 +370,15 @@ const I18N = {
     opt_fixed_daily: "Kostu finkoak (€/egun)",
     opt_consumption_kw: "Batez besteko kontsumoa (kW)",
     opt_update_interval: "Freskatze-tartea (min)",
+    opt_company: "Hornitzailea",
+    opt_company_average: "Batez bestekoa (taularrena)",
+    opt_company_custom: "Pertsonalizatua",
+    opt_company_hint:
+      "Konpainia bat aukeratzean balioak beteta eta blokeatuta geratzen dira; «Pertsonalizatua»-k askatzen ditu.",
+    grp_regulada: "Kostu arautuak (sarbide-peajeak eta karguak)",
+    grp_impuestos: "Zergak",
+    grp_fijos: "Geldo finkoa eta karguak",
+    grp_estimacion: "Estimazioa eta freskatzea",
     config_error: "pvpc-card: konfigurazio-objektu bat behar da",
   },
 };
@@ -338,6 +427,14 @@ class PvpcCard extends HTMLElement {
     this._selected = "today";
     this._opt = null;
     this._shadow = this.attachShadow({ mode: "open" });
+    // Estructura estable: el cuerpo y el diálogo se repintan por separado.
+    // Si el diálogo viviera dentro del HTML que se reescribe en cada
+    // refresco de hass, cada input perdería el foco al momento.
+    this._shadow.innerHTML =
+      `<style>${STYLES}</style>` +
+      `<div class="card-main"></div><div class="dialog-host"></div>`;
+    this._main = this._shadow.querySelector(".card-main");
+    this._dlgHost = this._shadow.querySelector(".dialog-host");
   }
 
   setConfig(config) {
@@ -567,10 +664,33 @@ class PvpcCard extends HTMLElement {
         { handler: entry.entry_id }
       );
       const schema = (step && step.data_schema) || [];
+      // Claves que el backend declara: al guardar, solo se envían estas
+      // (más «company» si el backend ya la conoce). Así la tarjeta
+      // funciona también contra una integración aún no actualizada.
+      opt.schemaKeys = Array.isArray(schema)
+        ? schema.filter((entry) => entry && entry.name).map((entry) => entry.name)
+        : schema && typeof schema === "object"
+        ? Object.keys(schema)
+        : null;
       const values = {};
       OPTION_FIELDS.forEach((field) => {
         values[field.key] = this._schemaDefault(schema, field.key);
       });
+      // Compañía activa (atributo del sensor) y valores de la mini-db:
+      // al abrir, si hay compañía elegida, los campos ya llegan rellenos
+      // y bloqueados.
+      const attrs = this._state()?.attributes || {};
+      values.company =
+        this._schemaDefault(schema, "company") ||
+        attrs.company ||
+        (COMPANIES_DB.companies[0] && COMPANIES_DB.companies[0].id) ||
+        "custom";
+      const resolved = this._companyValues(values.company);
+      if (resolved) {
+        Object.keys(resolved).forEach((key) => {
+          values[key] = String(resolved[key]);
+        });
+      }
       this._opt = {
         phase: "form",
         flowId: step && step.flow_id,
@@ -599,6 +719,45 @@ class PvpcCard extends HTMLElement {
     return "";
   }
 
+  /** Valores de la mini-db para una compañía, el promedio, o null (custom). */
+  _companyValues(companyId) {
+    if (companyId === "custom") return null;
+    const list = (COMPANIES_DB && COMPANIES_DB.companies) || [];
+    if (!list.length) return null;
+    const pool =
+      companyId === "average"
+        ? list
+        : list.filter((c) => c.id === companyId);
+    if (!pool.length) return null;
+    const out = {};
+    COMPANY_KEYS.forEach((key) => {
+      const values = pool.map((c) => c[key]).filter((v) => typeof v === "number");
+      if (values.length) {
+        out[key] = values.reduce((a, b) => a + b, 0) / values.length;
+      }
+    });
+    return out;
+  }
+
+  /** Al cambiar el desplegable: rellena y bloquea, o libera, los campos. */
+  _applyCompany(companyId) {
+    const opt = this._opt;
+    if (!opt || !opt.values) return;
+    opt.values.company = companyId;
+    const resolved = this._companyValues(companyId);
+    const scope = this._dlgHost || this._shadow;
+    scope.querySelectorAll("input[data-opt-key]").forEach((input) => {
+      const key = input.getAttribute("data-opt-key");
+      if (resolved && key in resolved) {
+        input.value = String(resolved[key]);
+        input.disabled = true;
+        opt.values[key] = String(resolved[key]);
+      } else {
+        input.disabled = false;
+      }
+    });
+  }
+
   _mapApiError(err) {
     const code = err && (err.code || (err.data && err.data.code));
     const message = (err && (err.message || err.data?.message)) || "";
@@ -615,10 +774,14 @@ class PvpcCard extends HTMLElement {
     opt.phase = "saving";
     this._render();
     try {
+      const payload = { ...opt.values };
+      if (opt.schemaKeys && !opt.schemaKeys.includes("company")) {
+        delete payload.company;
+      }
       const step = await this._hass.callApi(
         "POST",
         `config/config_entries/options/flow/${opt.flowId}`,
-        { ...opt.values }
+        payload
       );
       if (step && step.type === "form") {
         opt.step = step;
@@ -662,15 +825,45 @@ class PvpcCard extends HTMLElement {
       body = `<div class="dialog-msg bad">${opt.error}</div>`;
     } else {
       const errors = opt.formErrors || {};
-      body = OPTION_FIELDS.map(
-        (field) => `
+      const company = opt.values.company || "custom";
+      const locked = company !== "custom";
+      const companyOptions =
+        ((COMPANIES_DB && COMPANIES_DB.companies) || [])
+          .map(
+            (c) =>
+              `<option value="${escapeHtml(c.id)}"${
+                company === c.id ? " selected" : ""
+              }>${escapeHtml(c.name)}</option>`
+          )
+          .join("") +
+        `<option value="average"${company === "average" ? " selected" : ""}>${escapeHtml(
+          this._t("opt_company_average")
+        )}</option>` +
+        `<option value="custom"${company === "custom" ? " selected" : ""}>${escapeHtml(
+          this._t("opt_company_custom")
+        )}</option>`;
+      body = `
+        <label class="field">
+          <span>${this._t("opt_company")}</span>
+          <select data-opt-key="company">${companyOptions}</select>
+          <span class="hint">${escapeHtml(this._t("opt_company_hint"))}</span>
+        </label>`;
+      OPTION_GROUPS.forEach((group) => {
+        body += `<div class="opt-group">${escapeHtml(this._t(group.key))}</div>`;
+        body += OPTION_FIELDS.filter((field) => group.fields.includes(field.key))
+          .map(
+            (field) => `
           <label class="field">
             <span>${this._t(`opt_${field.key}`)}</span>
-            <input type="number" step="${field.step}" data-opt-key="${field.key}" value="${escapeHtml(
-          opt.values[field.key] != null ? opt.values[field.key] : ""
-        )}">
+            <input type="number" step="${field.step}" data-opt-key="${field.key}"${
+              locked && COMPANY_KEYS.includes(field.key) ? " disabled" : ""
+            } value="${escapeHtml(
+              opt.values[field.key] != null ? opt.values[field.key] : ""
+            )}">
           </label>`
-      ).join("");
+          )
+          .join("");
+      });
       const errorList = Object.values(errors);
       if (errorList.length) {
         body += `<div class="dialog-msg bad">${escapeHtml(errorList.join(" · "))}</div>`;
@@ -696,9 +889,17 @@ class PvpcCard extends HTMLElement {
   // ---- render ------------------------------------------------------------
 
   _render() {
-    if (!this._shadow || !this._config) return;
-    this._shadow.innerHTML = `<style>${STYLES}</style>${this._buildHtml()}`;
+    if (!this._main || !this._config) return;
+    this._main.innerHTML = this._buildHtml();
     this._bind();
+    this._renderDialog();
+  }
+
+  /** Repinta solo el diálogo; el cuerpo de la tarjeta no se toca. */
+  _renderDialog() {
+    if (!this._dlgHost) return;
+    this._dlgHost.innerHTML = this._opt ? this._optDialogHtml() : "";
+    this._bindDialog();
   }
 
   _bind() {
@@ -713,7 +914,15 @@ class PvpcCard extends HTMLElement {
     if (gear) {
       gear.addEventListener("click", () => this._openOptions());
     }
-    const inputs = this._shadow.querySelectorAll("input[data-opt-key]");
+  }
+
+  _bindDialog() {
+    const scope = this._dlgHost || this._shadow;
+    const select = scope.querySelector("select[data-opt-key]");
+    if (select) {
+      select.addEventListener("change", () => this._applyCompany(select.value));
+    }
+    const inputs = scope.querySelectorAll("input[data-opt-key]");
     inputs.forEach((input) => {
       input.addEventListener("input", () => {
         if (this._opt && this._opt.values) {
@@ -721,11 +930,11 @@ class PvpcCard extends HTMLElement {
         }
       });
     });
-    const save = this._shadow.querySelector("button[data-opt-save]");
+    const save = scope.querySelector("button[data-opt-save]");
     if (save) {
       save.addEventListener("click", () => this._submitOptions());
     }
-    const cancel = this._shadow.querySelector("button[data-opt-cancel]");
+    const cancel = scope.querySelector("button[data-opt-cancel]");
     if (cancel) {
       cancel.addEventListener("click", () => this._closeOptions());
     }
@@ -849,8 +1058,6 @@ class PvpcCard extends HTMLElement {
         <ha-icon icon="mdi:cog"></ha-icon>
       </button>`;
 
-    const dialog = this._opt ? this._optDialogHtml() : "";
-
     return `
       <ha-card>
         <div class="wrap">
@@ -871,7 +1078,7 @@ class PvpcCard extends HTMLElement {
           ${consumptionNote}
           ${stats}
         </div>
-      </ha-card>${dialog}`;
+      </ha-card>`;
   }
 
   _chartSvg(hours, currentIdx) {
@@ -1091,12 +1298,22 @@ const STYLES = `
   .dialog-msg.good { color: var(--success-color, #43a047); }
   .dialog-msg.bad { color: var(--error-color, #e53935); }
   .field { display: flex; flex-direction: column; gap: 4px; font-size: 0.85em; }
-  .field input {
+  .field input, .field select {
     padding: 6px 8px; border-radius: 8px;
     border: 1px solid var(--divider-color, rgba(0,0,0,0.12));
     background: var(--secondary-background-color, #f5f5f5);
     color: inherit; font-family: inherit;
   }
+  .field input:disabled { opacity: 0.55; cursor: not-allowed; }
+  .field .hint { font-size: 0.85em; color: var(--secondary-text-color, #777); }
+  .opt-group {
+    margin: 10px 0 2px; font-size: 0.72em; font-weight: 600;
+    letter-spacing: 0.4px; text-transform: uppercase;
+    color: var(--secondary-text-color, #777);
+    border-top: 1px solid var(--divider-color, rgba(0,0,0,0.12));
+    padding-top: 8px;
+  }
+  .opt-group:first-of-type { border-top: none; padding-top: 0; margin-top: 4px; }
   .dialog-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
   .btn {
     border-radius: 8px; padding: 6px 14px; cursor: pointer;

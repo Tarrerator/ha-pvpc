@@ -34,6 +34,7 @@
     "step": {
       "init": {
         "data": {
+          "company": "Hornitzailea",
           "consumption_kw": "Batez besteko kontsumoa (kW)",
           "fixed_daily": "Kostu finkoak (€/egun)",
           "tax_rate": "Electricitatearen zerga (%)",
@@ -44,6 +45,7 @@
           "vat_rate": "Zerga gehitua (%)"
         },
         "data_description": {
+          "company": "Aukeratu zure hornitzailea: bere balioak beteta eta blokeatuta geratzen dira. «Pertsonalizatua»-k askatzen ditu; «Batez bestekoak» taularen batez bestekoa erabiltzen du.",
           "consumption_kw": "Aukerakoa. Batez besteko potentzia €/h kostuordaina estimatzeko.",
           "fixed_daily": "Kontratatutako potentzia + bonu soziala + kontagailua, €/egun.",
           "tax_rate": "Electricitatearen zerga. Gaur egungo A erregimena: 5,11269632 %.",

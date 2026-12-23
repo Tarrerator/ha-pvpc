@@ -15,10 +15,13 @@ globalThis.window = { customCards: [] };
 globalThis.customElements = { define: () => {} };
 globalThis.HTMLElement = class {
   attachShadow() {
+    const main = { innerHTML: "", querySelectorAll: () => [], querySelector: () => null };
+    const dlg = { innerHTML: "", querySelectorAll: () => [], querySelector: () => null };
     return {
       innerHTML: "",
+      querySelector: (sel) =>
+        sel === ".card-main" ? main : sel === ".dialog-host" ? dlg : null,
       querySelectorAll: () => [],
-      querySelector: () => null,
     };
   }
 };
@@ -79,7 +82,7 @@ const hass = {
 const card = new PvpcCard();
 card.setConfig({});
 card.hass = hass;
-const html = card._shadow.innerHTML;
+const html = card._main.innerHTML;
 
 const svgMatch = html.match(/<svg[\s\S]*?<\/svg>/);
 if (!svgMatch) {

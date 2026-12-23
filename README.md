@@ -23,6 +23,13 @@ total por hora.
   electricidad, IVA, cargos fijos y consumo medio, todos editables desde la
   UI. Valores por defecto validados contra facturas españolas reales de
   2026.
+- **Mini-db de comercializadoras**: en las opciones se elige la compañía
+  (de momento, Gas & Power, S.A.) y sus valores se rellenan y bloquean.
+  «Personalizado» libera los campos y «Promedio» usa la media de la tabla
+  de referencia (`custom_components/pvpc/companies.json`).
+- **Categorías de la CNMC**: las opciones se agrupan según las categorías
+  oficiales de la factura de la luz (costes regulados, impuestos, término
+  fijo y cargos, estimación y refresco).
 - **Tarjeta Lovelace `pvpc-card`**: gráfica SVG del coste total por hora
   con barras divididas en base (precio de la energía, opacidad completa) y
   copa (resto de costes, 75 %), coloreadas por periodo, con divisor entre
@@ -89,8 +96,10 @@ apunta el recurso a `/local/pvpc-card.js`.
 La tarjeta incluye **editor visual**: en el dashboard, ⋮ sobre la tarjeta →
 *Editar* y configura todo desde la UI (entidad, título, modo, consumo,
 días y estadísticas). El engranaje de la esquina superior derecha, en
-cambio, abre las **opciones de la integración** (peajes, impuestos,
-consumo…) sin salir del dashboard; necesita permisos de administrador.
+cambio, abre las **opciones de la integración** (comercializadora, peajes,
+impuestos, consumo…) sin salir del dashboard; necesita permisos de
+administrador. Al elegir una compañía de la mini-db, los valores se
+rellenan y bloquean; «Personalizado» los libera.
 El YAML sigue siendo válido y equivalente:
 
 ```yaml
@@ -115,6 +124,7 @@ show_stats: true            # media, más barata y más cara
 
 | Clave | Defecto | Descripción |
 |---|---|---|
+| `company` | gas_power | Comercializadora de la mini-db; «average» (promedio) y «custom» (manual) |
 | `toll_p1` | 0,097553 €/kWh | Peaje de energía, periodo punta |
 | `toll_p2` | 0,029267 €/kWh | Peaje de energía, periodo llano |
 | `toll_p3` | 0,003292 €/kWh | Peaje de energía, periodo valle |
@@ -185,6 +195,9 @@ python3 tests/test_cost.py
 # Tests del coordinator (con stubs de Home Assistant)
 python3 tests/test_coordinator.py
 
+# Tests de la mini-db de compañías
+python3 tests/test_companies.py
+
 # Test de render de la tarjeta (sin navegador)
 node tests/card_render.mjs
 
@@ -196,10 +209,12 @@ node tests/svg_preview.mjs > /tmp/pvpc_preview.svg
 
 ```
 custom_components/pvpc/   Integración (config flow, coordinator, sensores)
+custom_components/pvpc/companies.json   Mini-db de comercializadoras
 custom_components/pvpc/translations/   Textos del flujo (en, ca, gl, eu; el
                           castellano vive en strings.json)
 pvpc-card.js              Tarjeta Lovelace (HTML5 + SVG, sin dependencias)
-tests/                    Tests del coste, del coordinator y del render
+tests/                    Tests del coste, del coordinator, de la mini-db y
+                          del render
 images/                   Capturas del README
 hacs.json                 Metadatos HACS
 ```

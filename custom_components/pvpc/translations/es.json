@@ -34,6 +34,7 @@
     "step": {
       "init": {
         "data": {
+          "company": "Comercializadora",
           "consumption_kw": "Consumo medio (kW)",
           "fixed_daily": "Cargos fijos (€/día)",
           "tax_rate": "Impuesto electricidad (%)",
@@ -44,6 +45,7 @@
           "vat_rate": "IVA (%)"
         },
         "data_description": {
+          "company": "Elige tu comercializadora: sus valores se rellenan y bloquean. «Personalizado» los libera; «Promedio» usa la media de la tabla.",
           "consumption_kw": "Opcional. Potencia media para estimar el coste horario en €/h.",
           "fixed_daily": "Potencia contratada + bono social + contador, en €/día.",
           "tax_rate": "Impuesto de la electricidad. Régimen A vigente: 5,11269632 %.",

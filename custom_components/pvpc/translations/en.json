@@ -34,6 +34,7 @@
     "step": {
       "init": {
         "data": {
+          "company": "Supplier",
           "consumption_kw": "Average consumption (kW)",
           "fixed_daily": "Fixed charges (€/day)",
           "tax_rate": "Electricity tax (%)",
@@ -44,6 +45,7 @@
           "vat_rate": "VAT (%)"
         },
         "data_description": {
+          "company": "Choose your supplier: its values are filled in and locked. «Custom» unlocks them; «Average» uses the mean of the table.",
           "consumption_kw": "Optional. Average power to estimate the hourly cost in €/h.",
           "fixed_daily": "Contracted power + social bonus + meter, in €/day.",
           "tax_rate": "Electricity tax. Current regime A: 5.11269632 %.",

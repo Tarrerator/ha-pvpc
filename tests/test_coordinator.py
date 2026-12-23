@@ -214,17 +214,21 @@ check("fetched_at presente", "fetched_at" in data)
 coord.data = None
 check("sin datos descarga", coord._fetch_needed(now) is True)
 # Antes del corte de las 21:00 no hay nada nuevo: no descarga.
+before_cutoff = now.replace(hour=20, minute=59)
 coord.data = data
-check("antes del corte no descarga", coord._fetch_needed(now) is False)
+check("antes del corte no descarga", coord._fetch_needed(before_cutoff) is False)
 # Después del corte con datos de ayer: sí descarga (la programada falló o
 # no ha ocurrido, y mañana ya está publicada).
+after_cutoff = now.replace(hour=21, minute=5)
+stale = dict(data, fetched_at=(after_cutoff - timedelta(days=1)).replace(hour=20, minute=46).isoformat())
+coord.data = stale
 check("tras el corte con datos viejos descarga",
-      coord._fetch_needed(now.replace(hour=21, minute=5)) is True)
+      coord._fetch_needed(after_cutoff) is True)
 # Después del corte con una descarga posterior al corte: no descarga.
-fresh = dict(data, fetched_at=now.replace(hour=21, minute=1).isoformat())
+fresh = dict(data, fetched_at=after_cutoff.replace(minute=1).isoformat())
 coord.data = fresh
 check("tras el corte con datos frescos no descarga",
-      coord._fetch_needed(now.replace(hour=21, minute=5)) is False)
+      coord._fetch_needed(after_cutoff) is False)
 
 # ---- _build_day directo con date (el bug exacto) -------------------------
 

@@ -17,7 +17,14 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers import selector
 
 from .api import EsiosAuthError, EsiosClient, EsiosError
+from .companies import (
+    COMPANY_AVERAGE,
+    COMPANY_CUSTOM,
+    apply_company,
+    company_options,
+)
 from .const import (
+    CONF_COMPANY,
     CONF_CONSUMPTION_KW,
     CONF_FIXED_DAILY,
     CONF_GEO,
@@ -105,6 +112,10 @@ class PvpcOptionsFlow(OptionsFlow):
 
     async def async_step_init(self, user_input=None):
         if user_input is not None:
+            # Con compañía elegida (o promedio), los valores numéricos los
+            # fija la mini-db; «Personalizado» usa los del usuario tal cual.
+            company = str(user_input.get(CONF_COMPANY, DEFAULT_COMPANY))
+            user_input = apply_company(user_input, company)
             return self.async_create_entry(title="", data=user_input)
 
         current = {**self.config_entry.data, **self.config_entry.options}
@@ -116,8 +127,23 @@ class PvpcOptionsFlow(OptionsFlow):
         pct = probatio.All(probatio.Coerce(float), probatio.Range(min=0, max=1))
         rate = probatio.All(probatio.Coerce(float), probatio.Range(min=0, max=100))
 
+        # Desplegable de compañías: la mini-db de la integración (mismas
+        # claves que companies.json) + «Promedio» + «Personalizado».
+        company_choices = [
+            {"value": cid, "label": cname} for cid, cname in company_options()
+        ] + [
+            {"value": COMPANY_AVERAGE, "label": "Promedio"},
+            {"value": COMPANY_CUSTOM, "label": "Personalizado"},
+        ]
+
         schema = probatio.Schema(
             {
+                probatio.Optional(
+                    CONF_COMPANY,
+                    default=default(CONF_COMPANY, DEFAULT_COMPANY),
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(options=company_choices)
+                ),
                 probatio.Optional(
                     CONF_TOLL_P1, default=default(CONF_TOLL_P1, DEFAULT_TOLL_P1)
                 ): pct,

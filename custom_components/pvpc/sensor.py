@@ -19,7 +19,8 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DEFAULT_GEO, DOMAIN, GEOS
+from .companies import company_name
+from .const import CONF_COMPANY, DEFAULT_COMPANY, DEFAULT_GEO, DOMAIN, GEOS
 from .coordinator import MADRID, PvpcCoordinator
 
 UNIT = "EUR/kWh"
@@ -71,9 +72,17 @@ class PvpcSensorBase(SensorEntity):
     @property
     def extra_state_attributes(self) -> dict:
         data = self.coordinator.data or {}
+        company_id = str(
+            (self._entry.options or {}).get(
+                CONF_COMPANY,
+                self._entry.data.get(CONF_COMPANY, DEFAULT_COMPANY),
+            )
+        )
         attrs = {
             "geo": self.geo,
             "geo_name": GEOS.get(self.geo, ""),
+            "company": company_id,
+            "company_name": company_name(company_id),
             "updated_at": data.get("updated_at"),
             "cost_model": self.coordinator.model.as_dict(),
         }
