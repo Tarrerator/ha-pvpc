@@ -66,19 +66,6 @@ function dayLabelDate(dayKey) {
   return `${cap(get("weekday"))} ${get("day")} de ${cap(get("month"))}`;
 }
 
-function niceCeil(value) {
-  if (value <= 0) return 1;
-  const exponent = Math.floor(Math.log10(value));
-  const fraction = value / 10 ** exponent;
-  let nice;
-  if (fraction <= 1) nice = 1;
-  else if (fraction <= 2) nice = 2;
-  else if (fraction <= 2.5) nice = 2.5;
-  else if (fraction <= 5) nice = 5;
-  else nice = 10;
-  return nice * 10 ** exponent;
-}
-
 class PvpcCard extends HTMLElement {
   constructor() {
     super();
@@ -393,7 +380,10 @@ class PvpcCard extends HTMLElement {
 
   _chartSvg(hours, currentIdx) {
     const values = hours.map((row) => this._barValue(row));
-    const maxValue = niceCeil(Math.max(...values) * 1.1);
+    // El techo del eje queda apenas por encima del máximo real (+0,10 €).
+    // Los techos «bonitos» redondeados (p. ej. 1 €) dejaban media gráfica
+    // en blanco en los días baratos.
+    const axisMax = Math.max(...values) + 0.1;
     const width = 560;
     const height = 236;
     const padLeft = 44;
@@ -405,11 +395,11 @@ class PvpcCard extends HTMLElement {
     const count = hours.length;
     const slot = innerW / count;
     const barW = slot * 0.66;
-    const yPos = (value) => padTop + innerH - (value / maxValue) * innerH;
+    const yPos = (value) => padTop + innerH - (value / axisMax) * innerH;
 
     let grid = "";
     for (let step = 0; step <= 4; step += 1) {
-      const value = (maxValue * step) / 4;
+      const value = (axisMax * step) / 4;
       const y = yPos(value);
       const dash = step ? ' stroke-dasharray="3 4" opacity="0.55"' : "";
       grid += `<line x1="${padLeft}" y1="${y.toFixed(1)}" x2="${width - padRight}" y2="${y.toFixed(1)}" stroke="var(--divider-color, rgba(0,0,0,0.12))" stroke-width="1"${dash}/>`;
