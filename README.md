@@ -8,6 +8,8 @@ total por hora.
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Tarrerator&repository=ha-pvpc&category=integration)
 
+![Tarjeta pvpc-card en el dashboard: gráfica del coste horario por periodo, media, hora más barata y hora más cara](images/pvpc-card.png)
+
 ## Características
 
 - **Integración nativa** (config flow + options flow) con dos sensores:
@@ -97,6 +99,8 @@ show_stats: true            # media, más barata y más cara
 
 ## Configuración de la integración (Opciones)
 
+![Opciones de la integración: peajes por periodo, impuesto de la electricidad, IVA, cargos fijos, consumo medio e intervalo de actualización](images/pvpc-config.png)
+
 | Clave | Defecto | Descripción |
 |---|---|---|
 | `toll_p1` | 0,097553 €/kWh | Peaje de energía, periodo punta |
@@ -182,6 +186,7 @@ node tests/svg_preview.mjs > /tmp/pvpc_preview.svg
 custom_components/pvpc/   Integración (config flow, coordinator, sensores)
 pvpc-card.js              Tarjeta Lovelace (HTML5 + SVG, sin dependencias)
 tests/                    Tests del coste, del coordinator y del render
+images/                   Capturas del README
 hacs.json                 Metadatos HACS
 ```
 
