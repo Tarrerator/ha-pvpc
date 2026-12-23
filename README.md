@@ -22,10 +22,12 @@ total por hora.
   UI. Valores por defecto validados contra facturas españolas reales de
   2026.
 - **Tarjeta Lovelace `pvpc-card`**: gráfica SVG del coste total por hora
-  (barras coloreadas por periodo) con el precio de energía como línea,
-  chips de día (ayer/hoy/mañana), estadísticas (media, hora más barata,
-  hora más cara), tooltip por barra y tema de HA (variables CSS
-  oficiales). Sin dependencias externas.
+  con barras divididas en base (precio de la energía, opacidad completa) y
+  copa (resto de costes, 75 %), coloreadas por periodo, con divisor entre
+  ambas partes. Chips de día (ayer/hoy/mañana), estadísticas (media, hora
+  más barata, hora más cara), tooltip por barra y tema de HA (variables
+  CSS oficiales). **Configurable desde la UI** con el editor visual
+  estándar de Lovelace. Sin dependencias externas.
 - **Sin dependencias adicionales**: usa `aiohttp`, que ya incluye Home
   Assistant.
 
@@ -72,6 +74,10 @@ Alternativa sin CDN: copia `pvpc-card.js` del release a `/config/www/` y
 apunta el recurso a `/local/pvpc-card.js`.
 
 ## Configuración de la tarjeta
+
+La tarjeta incluye **editor visual**: en el dashboard, ⋮ sobre la tarjeta →
+*Editar* y configura todo desde la UI (entidad, título, modo, consumo,
+días y estadísticas). El YAML sigue siendo válido y equivalente:
 
 ```yaml
 type: custom:pvpc-card
@@ -161,6 +167,9 @@ python3 tests/test_coordinator.py
 
 # Test de render de la tarjeta (sin navegador)
 node tests/card_render.mjs
+
+# Vista previa SVG de la gráfica (para inspección visual)
+node tests/svg_preview.mjs > /tmp/pvpc_preview.svg
 ```
 
 ## Estructura
