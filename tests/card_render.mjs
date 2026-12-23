@@ -26,7 +26,11 @@ globalThis.window = { customCards: [] };
 globalThis.customElements = { define: () => {} };
 globalThis.HTMLElement = class {
   attachShadow() {
-    return { innerHTML: "", querySelectorAll: () => [] };
+    return {
+      innerHTML: "",
+      querySelectorAll: () => [],
+      querySelector: () => null,
+    };
   }
 };
 
@@ -99,11 +103,23 @@ card.hass = hass;
 let html = card._shadow.innerHTML;
 
 assert.ok(html.includes("<svg"), "debe generar un SVG");
-// 24 horas x (base + copa) + 1 contorno de la hora actual = 49 rects.
+// 24 horas x (base + copa) + 1 columna de la hora actual = 49 rects.
 assert.equal(
   (html.match(/<rect/g) || []).length,
   49,
-  "debe dibujar 24 barras divididas en base y copa, más el contorno de ahora"
+  "debe dibujar 24 barras divididas en base y copa, más la columna de ahora"
+);
+assert.ok(
+  html.includes('class="gear"'),
+  "debe incluir el engranaje de configuración"
+);
+assert.ok(
+  html.includes('opacity="0.25"'),
+  "la hora actual debe marcarse con una columna tenue"
+);
+assert.ok(
+  !html.includes('stroke-width="1.5"'),
+  "el contorno azul de la barra actual debe estar eliminado"
 );
 assert.equal(
   (html.match(/class="seg"/g) || []).length,
@@ -227,5 +243,28 @@ assert.ok(
   "cada entrada del schema debe llevar su selector"
 );
 console.log("  ok  editor visual: getConfigForm() estático con 6 opciones");
+
+// i18n: con otra lengua del perfil, los textos de la tarjeta cambian.
+card._selected = "today";
+const hassCa = { ...hass, language: "ca" };
+card.setConfig({});
+card.hass = hassCa;
+html = card._shadow.innerHTML;
+assert.ok(html.includes("Avui"), "catalán: chip Avui");
+assert.ok(html.includes("P2 plana"), "catalán: periodo P2 plana");
+assert.ok(html.includes("ara ·"), "catalán: etiqueta de la hora actual");
+const hassVal = { ...hass, language: "val" };
+card.hass = hassVal;
+html = card._shadow.innerHTML;
+assert.ok(html.includes("Avui"), "valenciano encadena con el catalán");
+const hassEu = { ...hass, language: "eu" };
+card.hass = hassEu;
+html = card._shadow.innerHTML;
+assert.ok(html.includes("Gaur"), "euskara: chip Gaur");
+const hassGl = { ...hass, language: "gl" };
+card.hass = hassGl;
+html = card._shadow.innerHTML;
+assert.ok(html.includes("Hoxe"), "galego: chip Hoxe");
+console.log("  ok  i18n: ca, val, eu y gl traducen la tarjeta");
 
 console.log("\nRender de pvpc-card verificado sin navegador.");

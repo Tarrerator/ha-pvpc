@@ -1,0 +1,61 @@
+{
+  "config": {
+    "abort": {
+      "single_instance_allowed": "Xa hai unha configuración de PVPC nesta instancia."
+    },
+    "error": {
+      "cannot_connect": "Non se puido contactar coa API de e·sios. Revisa a conexión e inténtao de novo.",
+      "invalid_auth": "e·sios rexeitou o token (HTTP 401/403). Solicita un novo en https://www.esios.ree.es/es/token"
+    },
+    "step": {
+      "user": {
+        "data": {
+          "geo": "Mercado eléctrico",
+          "token": "Token de e·sios"
+        },
+        "data_description": {
+          "geo": "Territorio dos prezos horarios que se consultarán.",
+          "token": "Token persoal gratuito de e·sios (chega por correo en 1-2 minutos)."
+        },
+        "description": "Configura o acceso á API de e·sios (Red Eléctrica de España) para o prezo horario PVPC 2.0TD.",
+        "title": "PVPC (e·sios)"
+      }
+    }
+  },
+  "entity_sensor": {
+    "cost": {
+      "name": "Custo PVPC"
+    },
+    "price": {
+      "name": "Prezo PVPC"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "consumption_kw": "Consumo medio (kW)",
+          "fixed_daily": "Custos fixos (€/día)",
+          "tax_rate": "Imposto electricidade (%)",
+          "toll_p1": "Peaxe P1 punta (€/kWh)",
+          "toll_p2": "Peaxe P2 llano (€/kWh)",
+          "toll_p3": "Peaxe P3 val (€/kWh)",
+          "update_interval": "Intervalo de actualización (min)",
+          "vat_rate": "IVA (%)"
+        },
+        "data_description": {
+          "consumption_kw": "Opcional. Potencia media para estimar o custo horario en €/h.",
+          "fixed_daily": "Potencia contratada + bono social + contador, en €/día.",
+          "tax_rate": "Imposto da electricidade. Réxime A vixente: 5,11269632 %.",
+          "toll_p1": "Peaxe de enerxía do período punta. Cambiao se a túa factura indica outros valores.",
+          "toll_p2": "Peaxe de enerxía do período llano.",
+          "toll_p3": "Peaxe de enerxía do período val.",
+          "update_interval": "Minutos entre descargas de e·sios (mínimo 5).",
+          "vat_rate": "IVA aplicado. Xeral: 21 %."
+        },
+        "description": "Modelo de custo aplicado ao prezo de mercado. Os valores por defecto están validados contra facturas españolas de 2026; axústanos á túa factura.",
+        "title": "Opcións de PVPC"
+      }
+    }
+  }
+}

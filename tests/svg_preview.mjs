@@ -15,7 +15,11 @@ globalThis.window = { customCards: [] };
 globalThis.customElements = { define: () => {} };
 globalThis.HTMLElement = class {
   attachShadow() {
-    return { innerHTML: "", querySelectorAll: () => [] };
+    return {
+      innerHTML: "",
+      querySelectorAll: () => [],
+      querySelector: () => null,
+    };
   }
 };
 

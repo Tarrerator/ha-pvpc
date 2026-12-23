@@ -1,0 +1,61 @@
+{
+  "config": {
+    "abort": {
+      "single_instance_allowed": "Dagoeneko dago PVPC-ren konfigurazio bat instantzia honetan."
+    },
+    "error": {
+      "cannot_connect": "Ezin izan da e·sios APIarekin harremanetan jarri. Egiaztatu konexioa eta saiatu berriro.",
+      "invalid_auth": "e·sios-ek tokena baztertu du (HTTP 401/403). Eskatu berria honetan: https://www.esios.ree.es/es/token"
+    },
+    "step": {
+      "user": {
+        "data": {
+          "geo": "Merkatu elektrikoa",
+          "token": "e·sios tokena"
+        },
+        "data_description": {
+          "geo": "Kontsultatuko diren ordu-prezen merkatu-eremua.",
+          "token": "e·sios-ren token pertsonal dohainik (1-2 minututan jasotzen duzu e-postaz)."
+        },
+        "description": "Konfiguratu e·sios APIrako sarbidea (Red Eléctrica de España) PVPC 2.0TD ordu-preurako.",
+        "title": "PVPC (e·sios)"
+      }
+    }
+  },
+  "entity_sensor": {
+    "cost": {
+      "name": "PVPC kostua"
+    },
+    "price": {
+      "name": "PVPC prezia"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "consumption_kw": "Batez besteko kontsumoa (kW)",
+          "fixed_daily": "Kostu finkoak (€/egun)",
+          "tax_rate": "Electricitatearen zerga (%)",
+          "toll_p1": "P1 puntako peajea (€/kWh)",
+          "toll_p2": "P2 llanoko peajea (€/kWh)",
+          "toll_p3": "P3 valleko peajea (€/kWh)",
+          "update_interval": "Freskatze-tartea (min)",
+          "vat_rate": "Zerga gehitua (%)"
+        },
+        "data_description": {
+          "consumption_kw": "Aukerakoa. Batez besteko potentzia €/h kostuordaina estimatzeko.",
+          "fixed_daily": "Kontratatutako potentzia + bonu soziala + kontagailua, €/egun.",
+          "tax_rate": "Electricitatearen zerga. Gaur egungo A erregimena: 5,11269632 %.",
+          "toll_p1": "Puntako perioko energia-peajea. Aldatu zure fakturak beste balioak adierazten baditu.",
+          "toll_p2": "Llanoko perioko energia-peajea.",
+          "toll_p3": "Valleko perioko energia-peajea.",
+          "update_interval": "Minutu e·sios deskargen artean (gutxienez 5).",
+          "vat_rate": "Aplikatutako zerga gehitua. Orokorra: 21 %."
+        },
+        "description": "Merkatu-preziora aplikatutako kostu-modeloa. Lehenes balioak 2026ko faktura espainiarren aurka balidatu dira; egokitu zure fakturara.",
+        "title": "PVPC aukerak"
+      }
+    }
+  }
+}

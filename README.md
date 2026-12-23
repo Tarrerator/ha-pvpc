@@ -30,6 +30,15 @@ total por hora.
   más barata, hora más cara), tooltip por barra y tema de HA (variables
   CSS oficiales). **Configurable desde la UI** con el editor visual
   estándar de Lovelace. Sin dependencias externas.
+- **Configuración desde la tarjeta**: el engranaje de la esquina superior
+  derecha abre el flujo de opciones de la integración (API oficial de
+  options flow de Home Assistant) en un diálogo propio, sin salir del
+  dashboard. Requiere ser administrador.
+- **Hora actual marcada**: una columna azul tenue (25 % de opacidad) desde
+  la base de la gráfica hasta encima de la flecha señala la hora en curso.
+- **Multilingüe**: la tarjeta y la integración se muestran en castellano,
+  inglés, catalán (que cubre también el valenciano), gallego y euskara
+  según el idioma del perfil de Home Assistant.
 - **Sin dependencias adicionales**: usa `aiohttp`, que ya incluye Home
   Assistant.
 
@@ -79,7 +88,10 @@ apunta el recurso a `/local/pvpc-card.js`.
 
 La tarjeta incluye **editor visual**: en el dashboard, ⋮ sobre la tarjeta →
 *Editar* y configura todo desde la UI (entidad, título, modo, consumo,
-días y estadísticas). El YAML sigue siendo válido y equivalente:
+días y estadísticas). El engranaje de la esquina superior derecha, en
+cambio, abre las **opciones de la integración** (peajes, impuestos,
+consumo…) sin salir del dashboard; necesita permisos de administrador.
+El YAML sigue siendo válido y equivalente:
 
 ```yaml
 type: custom:pvpc-card
@@ -184,6 +196,8 @@ node tests/svg_preview.mjs > /tmp/pvpc_preview.svg
 
 ```
 custom_components/pvpc/   Integración (config flow, coordinator, sensores)
+custom_components/pvpc/translations/   Textos del flujo (en, ca, gl, eu; el
+                          castellano vive en strings.json)
 pvpc-card.js              Tarjeta Lovelace (HTML5 + SVG, sin dependencias)
 tests/                    Tests del coste, del coordinator y del render
 images/                   Capturas del README

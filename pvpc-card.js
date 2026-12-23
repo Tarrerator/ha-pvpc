@@ -14,9 +14,17 @@
  *   mode: price                    # price (€/kWh) | cost (€/h)
  *   consumption_kw: 0.9            # opcional, para modo cost
  *   days: [today, tomorrow]        # días mostrables en los chips
+ *
+ * v0.4.0:
+ *   - Engranaje de configuración arriba a la derecha: abre el flujo de
+ *     opciones de la integración pvpc (API HTTP oficial de options flow)
+ *     en un diálogo propio, sin dependencias del frontend.
+ *   - La hora actual se marca con una columna tenue (25 %) desde la base
+ *     hasta encima de la flecha, en lugar del contorno de la barra.
+ *   - Traducciones: castellano, inglés, catalán, gallego y euskara.
  */
 
-const PVPC_CARD_VERSION = "0.3.2";
+const PVPC_CARD_VERSION = "0.4.0";
 const DEFAULT_ENTITY = "sensor.pvpc_price";
 // El mercado diario cierra a las 20:00 y e·sios publica la tarifa del
 // día siguiente sobre las 20:15; la integración consulta una sola vez
@@ -24,25 +32,287 @@ const DEFAULT_ENTITY = "sensor.pvpc_price";
 const PUBLISH_HOUR = 21;
 
 const PERIOD_META = {
-  P1: { label: "P1 punta", color: "var(--error-color, #e53935)" },
-  P2: { label: "P2 llano", color: "var(--warning-color, #fb8c00)" },
-  P3: { label: "P3 valle", color: "var(--success-color, #43a047)" },
+  P1: { key: "p1", color: "var(--error-color, #e53935)" },
+  P2: { key: "p2", color: "var(--warning-color, #fb8c00)" },
+  P3: { key: "p3", color: "var(--success-color, #43a047)" },
 };
 
-const DAY_LABELS = { yesterday: "Ayer", today: "Hoy", tomorrow: "Mañana" };
+const DAY_KEYS = { yesterday: "day_yesterday", today: "day_today", tomorrow: "day_tomorrow" };
 const DAY_ORDER = ["yesterday", "today", "tomorrow"];
 
-function fmtNum(value, digits = 3) {
+// Campos del flujo de opciones de la integración (mismo orden y claves
+// que PvpcOptionsFlow en custom_components/pvpc/config_flow.py).
+const OPTION_FIELDS = [
+  { key: "toll_p1", step: 0.000001 },
+  { key: "toll_p2", step: 0.000001 },
+  { key: "toll_p3", step: 0.000001 },
+  { key: "tax_rate", step: 0.000001 },
+  { key: "vat_rate", step: 0.01 },
+  { key: "fixed_daily", step: 0.001 },
+  { key: "consumption_kw", step: 0.1 },
+  { key: "update_interval", step: 1 },
+];
+
+// Textos de la tarjeta por lengua. Las lenguas de España cubiertas son
+// castellano (es, por defecto), catalán (ca, que también cubre el
+// valenciano), gallego (gl) y euskara (eu); el inglés (en) acompaña.
+const I18N = {
+  es: {
+    default_title: "Coste de la luz (PVPC)",
+    day_yesterday: "Ayer",
+    day_today: "Hoy",
+    day_tomorrow: "Mañana",
+    p1: "P1 punta",
+    p2: "P2 llano",
+    p3: "P3 valle",
+    energy: "Energía",
+    charges: "Cargos",
+    avg: "Media",
+    cheapest: "Más barata",
+    priciest: "Más cara",
+    avg_short: "media",
+    now_prefix: "ahora · ",
+    entity_missing:
+      "Entidad «{entity}» no encontrada. ¿Está instalada la integración PVPC?",
+    no_data:
+      "La entidad todavía no trae datos horarios. Los precios del día D se publican la víspera y la integración los consulta a las 21:00.",
+    publish_notice:
+      "El mercado eléctrico cierra a las 20h, los datos para mañana estarán disponibles a las 21h",
+    no_prices_yet: "Aún no hay precios publicados para este día.",
+    tooltip_energy: "Energía:",
+    tooltip_charges: "Cargos:",
+    tooltip_total: "Total:",
+    chart_aria: "Gráfica de coste por hora",
+    consumption_note: "Coste estimado con un consumo medio de {kw} kW.",
+    gear_label: "Configuración de la integración",
+    opt_title: "Opciones de PVPC",
+    opt_loading: "Cargando opciones…",
+    opt_save: "Guardar",
+    opt_cancel: "Cancelar",
+    opt_saving: "Guardando…",
+    opt_done: "Opciones guardadas.",
+    opt_forbidden:
+      "Hace falta ser administrador de Home Assistant para cambiar las opciones de la integración.",
+    opt_error: "No se pudo abrir el flujo de opciones.",
+    opt_toll_p1: "Peaje P1 punta (€/kWh)",
+    opt_toll_p2: "Peaje P2 llano (€/kWh)",
+    opt_toll_p3: "Peaje P3 valle (€/kWh)",
+    opt_tax_rate: "Impuesto electricidad (%)",
+    opt_vat_rate: "IVA (%)",
+    opt_fixed_daily: "Cargos fijos (€/día)",
+    opt_consumption_kw: "Consumo medio (kW)",
+    opt_update_interval: "Intervalo de actualización (min)",
+    config_error: "pvpc-card: se requiere un objeto de configuración",
+  },
+  en: {
+    default_title: "Electricity cost (PVPC)",
+    day_yesterday: "Yesterday",
+    day_today: "Today",
+    day_tomorrow: "Tomorrow",
+    p1: "P1 peak",
+    p2: "P2 flat",
+    p3: "P3 valley",
+    energy: "Energy",
+    charges: "Charges",
+    avg: "Average",
+    cheapest: "Cheapest",
+    priciest: "Most expensive",
+    avg_short: "average",
+    now_prefix: "now · ",
+    entity_missing:
+      "Entity «{entity}» not found. Is the PVPC integration installed?",
+    no_data:
+      "The entity does not provide hourly data yet. Day D prices are published the day before and the integration fetches them at 21:00.",
+    publish_notice:
+      "The electricity market closes at 20:00; tomorrow's data will be available at 21:00",
+    no_prices_yet: "No prices published yet for this day.",
+    tooltip_energy: "Energy:",
+    tooltip_charges: "Charges:",
+    tooltip_total: "Total:",
+    chart_aria: "Hourly cost chart",
+    consumption_note: "Estimated cost with an average consumption of {kw} kW.",
+    gear_label: "Integration configuration",
+    opt_title: "PVPC options",
+    opt_loading: "Loading options…",
+    opt_save: "Save",
+    opt_cancel: "Cancel",
+    opt_saving: "Saving…",
+    opt_done: "Options saved.",
+    opt_forbidden:
+      "You need to be a Home Assistant admin to change the integration options.",
+    opt_error: "Could not open the options flow.",
+    opt_toll_p1: "P1 peak toll (€/kWh)",
+    opt_toll_p2: "P2 flat toll (€/kWh)",
+    opt_toll_p3: "P3 valley toll (€/kWh)",
+    opt_tax_rate: "Electricity tax (%)",
+    opt_vat_rate: "VAT (%)",
+    opt_fixed_daily: "Fixed charges (€/day)",
+    opt_consumption_kw: "Average consumption (kW)",
+    opt_update_interval: "Update interval (min)",
+    config_error: "pvpc-card: a configuration object is required",
+  },
+  ca: {
+    default_title: "Cost de la llum (PVPC)",
+    day_yesterday: "Ahir",
+    day_today: "Avui",
+    day_tomorrow: "Demà",
+    p1: "P1 punta",
+    p2: "P2 plana",
+    p3: "P3 vall",
+    energy: "Energia",
+    charges: "Càrrecs",
+    avg: "Mitjana",
+    cheapest: "Més barata",
+    priciest: "Més cara",
+    avg_short: "mitjana",
+    now_prefix: "ara · ",
+    entity_missing:
+      "Entitat «{entity}» no trobada. Està instal·lada la integració PVPC?",
+    no_data:
+      "L'entitat encara no porta dades horàries. Els preus del dia D es publiquen el dia abans i la integració els consulta a les 21:00.",
+    publish_notice:
+      "El mercat elèctric tanca a les 20h, les dades de demà estaran disponibles a les 21h",
+    no_prices_yet: "Encara no hi ha preus publicats per a aquest dia.",
+    tooltip_energy: "Energia:",
+    tooltip_charges: "Càrrecs:",
+    tooltip_total: "Total:",
+    chart_aria: "Gràfic de cost per hora",
+    consumption_note: "Cost estimat amb un consum mitjà de {kw} kW.",
+    gear_label: "Configuració de la integració",
+    opt_title: "Opcions de PVPC",
+    opt_loading: "Carregant opcions…",
+    opt_save: "Desa",
+    opt_cancel: "Cancel·la",
+    opt_saving: "Desant…",
+    opt_done: "Opcions desades.",
+    opt_forbidden:
+      "Cal ser administrador de Home Assistant per canviar les opcions de la integració.",
+    opt_error: "No s'ha pogut obrir el flux d'opcions.",
+    opt_toll_p1: "Peatge P1 punta (€/kWh)",
+    opt_toll_p2: "Peatge P2 plana (€/kWh)",
+    opt_toll_p3: "Peatge P3 vall (€/kWh)",
+    opt_tax_rate: "Impost electricitat (%)",
+    opt_vat_rate: "IVA (%)",
+    opt_fixed_daily: "Càrrecs fixos (€/dia)",
+    opt_consumption_kw: "Consum mitjà (kW)",
+    opt_update_interval: "Interval d'actualització (min)",
+    config_error: "pvpc-card: cal un objecte de configuració",
+  },
+  gl: {
+    default_title: "Custo da luz (PVPC)",
+    day_yesterday: "Onte",
+    day_today: "Hoxe",
+    day_tomorrow: "Mañá",
+    p1: "P1 punta",
+    p2: "P2 llano",
+    p3: "P3 val",
+    energy: "Enerxía",
+    charges: "Custos",
+    avg: "Media",
+    cheapest: "Máis barata",
+    priciest: "Máis cara",
+    avg_short: "media",
+    now_prefix: "agora · ",
+    entity_missing:
+      "Entidade «{entity}» non atopada. Está instalada a integración PVPC?",
+    no_data:
+      "A entidade aínda non trae datos horarios. Os prezos do día D publícanse o día anterior e a integración consúltanos ás 21:00.",
+    publish_notice:
+      "O mercado eléctrico pecha ás 20h, os datos de mañá estarán dispoñibles ás 21h",
+    no_prices_yet: "Aínda non hai prezos publicados para este día.",
+    tooltip_energy: "Enerxía:",
+    tooltip_charges: "Custos:",
+    tooltip_total: "Total:",
+    chart_aria: "Gráfica de custo por hora",
+    consumption_note: "Custo estimado cun consumo medio de {kw} kW.",
+    gear_label: "Configuración da integración",
+    opt_title: "Opcións de PVPC",
+    opt_loading: "Cargando opcións…",
+    opt_save: "Gardar",
+    opt_cancel: "Cancelar",
+    opt_saving: "Gardando…",
+    opt_done: "Opcións gardadas.",
+    opt_forbidden:
+      "Fai falta ser administrador de Home Assistant para cambiar as opcións da integración.",
+    opt_error: "Non se puido abrir o fluxo de opcións.",
+    opt_toll_p1: "Peaxe P1 punta (€/kWh)",
+    opt_toll_p2: "Peaxe P2 llano (€/kWh)",
+    opt_toll_p3: "Peaxe P3 val (€/kWh)",
+    opt_tax_rate: "Imposto electricidade (%)",
+    opt_vat_rate: "IVA (%)",
+    opt_fixed_daily: "Custos fixos (€/día)",
+    opt_consumption_kw: "Consumo medio (kW)",
+    opt_update_interval: "Intervalo de actualización (min)",
+    config_error: "pvpc-card: precísase un obxecto de configuración",
+  },
+  eu: {
+    default_title: "Electricitatearen kostua (PVPC)",
+    day_yesterday: "Atzo",
+    day_today: "Gaur",
+    day_tomorrow: "Bihar",
+    p1: "P1 punta",
+    p2: "P2 llano",
+    p3: "P3 valle",
+    energy: "Energia",
+    charges: "Kargoak",
+    avg: "Batez bestekoa",
+    cheapest: "Merkeena",
+    priciest: "Garestiena",
+    avg_short: "batez bestekoa",
+    now_prefix: "orain · ",
+    entity_missing:
+      "«{entity}» entitatea ez da aurkitu. PVPC integrazioa instalatuta dago?",
+    no_data:
+      "Entitateak oraindik ez ditu datu ordukoak. D eguneko prezak aurre egunean argitaratzen dira eta integrazioak 21:00etan kontsultatzen ditu.",
+    publish_notice:
+      "Merkatu elektrikoa 20etan ixten da; biharren datuak 21etan egongo dira eskuragarri",
+    no_prices_yet: "Oraindik ez dago egun horretarako argitaratutako preziorik.",
+    tooltip_energy: "Energia:",
+    tooltip_charges: "Kargoak:",
+    tooltip_total: "Guztira:",
+    chart_aria: "Orduko kostuaren grafikoa",
+    consumption_note: "Kostu estimatua {kw} kW batez besteko kontsumoarekin.",
+    gear_label: "Integrazioaren konfigurazioa",
+    opt_title: "PVPC aukerak",
+    opt_loading: "Aukerak kargatzen…",
+    opt_save: "Gorde",
+    opt_cancel: "Utzi",
+    opt_saving: "Gordetzen…",
+    opt_done: "Aukerak gordeta.",
+    opt_forbidden:
+      "Home Assistant administratzailea izan behar da integrazioaren aukerak aldatzeko.",
+    opt_error: "Ezin izan da aukeren fluxua ireki.",
+    opt_toll_p1: "P1 puntako peajea (€/kWh)",
+    opt_toll_p2: "P2 llanoko peajea (€/kWh)",
+    opt_toll_p3: "P3 valleko peajea (€/kWh)",
+    opt_tax_rate: "Electricitatearen zerga (%)",
+    opt_vat_rate: "Zerga gehitua (%)",
+    opt_fixed_daily: "Kostu finkoak (€/egun)",
+    opt_consumption_kw: "Batez besteko kontsumoa (kW)",
+    opt_update_interval: "Freskatze-tartea (min)",
+    config_error: "pvpc-card: konfigurazio-objektu bat behar da",
+  },
+};
+
+const LOCALES = {
+  es: "es-ES",
+  en: "en-GB",
+  ca: "ca-ES",
+  gl: "gl-ES",
+  eu: "eu-ES",
+};
+
+function fmtNum(value, digits = 3, locale = "es-ES") {
   if (value == null || Number.isNaN(Number(value))) return "—";
-  return Number(value).toLocaleString("es-ES", {
+  return Number(value).toLocaleString(locale, {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   });
 }
 
-function fmtEur(value, digits = 3) {
+function fmtEur(value, digits = 3, locale = "es-ES") {
   if (value == null || Number.isNaN(Number(value))) return "—";
-  return fmtNum(value, digits) + " €";
+  return fmtNum(value, digits, locale) + " €";
 }
 
 /** Franja horaria de una hora: "03:00" -> "03:00-04:00". */
@@ -52,18 +322,12 @@ function hourRange(hour) {
   return `${hour}-${String(end).padStart(2, "0")}:00`;
 }
 
-function dayLabelDate(dayKey) {
-  const date = new Date();
-  if (dayKey === "yesterday") date.setDate(date.getDate() - 1);
-  if (dayKey === "tomorrow") date.setDate(date.getDate() + 1);
-  const parts = new Intl.DateTimeFormat("es-ES", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  }).formatToParts(date);
-  const get = (type) => (parts.find((part) => part.type === type) || {}).value || "";
-  const cap = (text) => text.charAt(0).toUpperCase() + text.slice(1);
-  return `${cap(get("weekday"))} ${get("day")} de ${cap(get("month"))}`;
+function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 class PvpcCard extends HTMLElement {
@@ -72,19 +336,23 @@ class PvpcCard extends HTMLElement {
     this._config = null;
     this._hass = null;
     this._selected = "today";
+    this._opt = null;
     this._shadow = this.attachShadow({ mode: "open" });
   }
 
   setConfig(config) {
     if (!config || typeof config !== "object") {
-      throw new Error("pvpc-card: se requiere un objeto de configuración");
+      throw new Error(this._t("config_error"));
     }
     const days = Array.isArray(config.days)
       ? config.days.filter((day) => DAY_ORDER.includes(day))
       : [];
     this._config = {
       entity: config.entity || DEFAULT_ENTITY,
-      title: config.title != null ? String(config.title) : "Coste de la luz (PVPC)",
+      title:
+        config.title != null
+          ? String(config.title)
+          : this._t("default_title"),
       mode: config.mode === "cost" ? "cost" : "price",
       consumption_kw:
         config.consumption_kw != null && config.consumption_kw !== ""
@@ -112,11 +380,43 @@ class PvpcCard extends HTMLElement {
     return 4;
   }
 
+  // ---- internacionalización ---------------------------------------------
+
+  /** Código de lengua efectivo: val encadena con catalán. */
+  _lang() {
+    const raw = (this._hass && this._hass.language) || "es";
+    let lang = String(raw).split(/[-_]/)[0].toLowerCase();
+    if (lang === "val") lang = "ca";
+    return I18N[lang] ? lang : "es";
+  }
+
+  _locale() {
+    return LOCALES[this._lang()] || "es-ES";
+  }
+
+  _t(key, params) {
+    const dict = I18N[this._lang()];
+    let text = dict[key] != null ? dict[key] : I18N.es[key] != null ? I18N.es[key] : key;
+    if (params) {
+      Object.entries(params).forEach(([name, value]) => {
+        text = text.replaceAll(`{${name}}`, value);
+      });
+    }
+    return text;
+  }
+
+  _periodMeta(period) {
+    const meta = PERIOD_META[period] || PERIOD_META.P2;
+    return { label: this._t(meta.key), color: meta.color };
+  }
+
   /**
    * Formulario de configuración para el editor visual de Lovelace.
    * El frontend actual (HA 2026.12) solo habilita el modo GUI si la clase
    * de la tarjeta expone getConfigForm()/getConfigElement()/getConfigEditor()
    * como método estático; el getConfig() de instancia ya no se consulta.
+   * Las etiquetas del editor van en castellano: el método estático no
+   * recibe el hass del usuario.
    */
   static getConfigForm() {
     return {
@@ -247,6 +547,152 @@ class PvpcCard extends HTMLElement {
     return hours.findIndex((row) => row.hour === key);
   }
 
+  // ---- flujo de opciones de la integración -------------------------------
+
+  async _openOptions() {
+    if (!this._hass || this._opt) return;
+    this._opt = { phase: "loading" };
+    this._render();
+    try {
+      const entries = await this._hass.callWS({
+        type: "config_entries/get",
+        domain: "pvpc",
+      });
+      const list = Array.isArray(entries) ? entries : [];
+      if (!list.length) throw new Error("no pvpc entry");
+      const entry = list[0];
+      const step = await this._hass.callApi(
+        "POST",
+        "config/config_entries/options/flow",
+        { handler: entry.entry_id }
+      );
+      const schema = (step && step.data_schema) || [];
+      const values = {};
+      OPTION_FIELDS.forEach((field) => {
+        values[field.key] = this._schemaDefault(schema, field.key);
+      });
+      this._opt = {
+        phase: "form",
+        flowId: step && step.flow_id,
+        step,
+        values,
+        formErrors: null,
+      };
+    } catch (err) {
+      this._opt = { phase: "error", error: this._mapApiError(err) };
+    }
+    this._render();
+  }
+
+  _schemaDefault(schema, key) {
+    if (Array.isArray(schema)) {
+      const hit = schema.find((entry) => entry && entry.name === key);
+      if (hit && hit.default !== undefined) return String(hit.default);
+      return "";
+    }
+    if (schema && typeof schema === "object") {
+      const hit = schema[key];
+      if (hit && typeof hit === "object" && hit.default !== undefined) {
+        return String(hit.default);
+      }
+    }
+    return "";
+  }
+
+  _mapApiError(err) {
+    const code = err && (err.code || (err.data && err.data.code));
+    const message = (err && (err.message || err.data?.message)) || "";
+    if (code === "unauthorized" || code === "forbidden" || /40[13]/.test(String(message))) {
+      return this._t("opt_forbidden");
+    }
+    const detail = message ? ` (${escapeHtml(message)})` : "";
+    return `${this._t("opt_error")}${detail}`;
+  }
+
+  async _submitOptions() {
+    const opt = this._opt;
+    if (!opt || opt.phase !== "form") return;
+    opt.phase = "saving";
+    this._render();
+    try {
+      const step = await this._hass.callApi(
+        "POST",
+        `config/config_entries/options/flow/${opt.flowId}`,
+        { ...opt.values }
+      );
+      if (step && step.type === "form") {
+        opt.step = step;
+        opt.formErrors = step.errors || null;
+        opt.phase = "form";
+      } else {
+        opt.phase = "done";
+        opt.flowId = null;
+      }
+    } catch (err) {
+      opt.phase = "error";
+      opt.error = this._mapApiError(err);
+    }
+    this._render();
+  }
+
+  async _closeOptions() {
+    const opt = this._opt;
+    this._opt = null;
+    if (opt && opt.flowId) {
+      try {
+        await this._hass.callApi(
+          "DELETE",
+          `config/config_entries/options/flow/${opt.flowId}`
+        );
+      } catch (err) {
+        // El flujo ya puede haber caducado: cerrar no debe fallar en silencio visible.
+      }
+    }
+    this._render();
+  }
+
+  _optDialogHtml() {
+    const opt = this._opt;
+    let body = "";
+    if (opt.phase === "loading" || opt.phase === "saving") {
+      body = `<div class="dialog-msg">${this._t(opt.phase === "loading" ? "opt_loading" : "opt_saving")}</div>`;
+    } else if (opt.phase === "done") {
+      body = `<div class="dialog-msg good">${this._t("opt_done")}</div>`;
+    } else if (opt.phase === "error") {
+      body = `<div class="dialog-msg bad">${opt.error}</div>`;
+    } else {
+      const errors = opt.formErrors || {};
+      body = OPTION_FIELDS.map(
+        (field) => `
+          <label class="field">
+            <span>${this._t(`opt_${field.key}`)}</span>
+            <input type="number" step="${field.step}" data-opt-key="${field.key}" value="${escapeHtml(
+          opt.values[field.key] != null ? opt.values[field.key] : ""
+        )}">
+          </label>`
+      ).join("");
+      const errorList = Object.values(errors);
+      if (errorList.length) {
+        body += `<div class="dialog-msg bad">${escapeHtml(errorList.join(" · "))}</div>`;
+      }
+    }
+    const save =
+      opt.phase === "form"
+        ? `<button class="btn primary" data-opt-save>${this._t("opt_save")}</button>`
+        : "";
+    return `
+      <div class="overlay">
+        <div class="dialog" role="dialog" aria-label="${escapeHtml(this._t("opt_title"))}">
+          <div class="dialog-head"><span>${escapeHtml(this._t("opt_title"))}</span></div>
+          <div class="dialog-body">${body}</div>
+          <div class="dialog-foot">
+            <button class="btn" data-opt-cancel>${this._t("opt_cancel")}</button>
+            ${save}
+          </div>
+        </div>
+      </div>`;
+  }
+
   // ---- render ------------------------------------------------------------
 
   _render() {
@@ -263,6 +709,26 @@ class PvpcCard extends HTMLElement {
         this._render();
       });
     });
+    const gear = this._shadow.querySelector("button.gear");
+    if (gear) {
+      gear.addEventListener("click", () => this._openOptions());
+    }
+    const inputs = this._shadow.querySelectorAll("input[data-opt-key]");
+    inputs.forEach((input) => {
+      input.addEventListener("input", () => {
+        if (this._opt && this._opt.values) {
+          this._opt.values[input.getAttribute("data-opt-key")] = input.value;
+        }
+      });
+    });
+    const save = this._shadow.querySelector("button[data-opt-save]");
+    if (save) {
+      save.addEventListener("click", () => this._submitOptions());
+    }
+    const cancel = this._shadow.querySelector("button[data-opt-cancel]");
+    if (cancel) {
+      cancel.addEventListener("click", () => this._closeOptions());
+    }
   }
 
   _errorHtml(message) {
@@ -275,12 +741,33 @@ class PvpcCard extends HTMLElement {
       </ha-card>`;
   }
 
+  dayLabelDate(dayKey) {
+    const date = new Date();
+    if (dayKey === "yesterday") date.setDate(date.getDate() - 1);
+    if (dayKey === "tomorrow") date.setDate(date.getDate() + 1);
+    if (this._lang() === "es") {
+      const parts = new Intl.DateTimeFormat("es-ES", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+      }).formatToParts(date);
+      const get = (type) => (parts.find((part) => part.type === type) || {}).value || "";
+      const cap = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+      return `${cap(get("weekday"))} ${get("day")} de ${cap(get("month"))}`;
+    }
+    const formatted = new Intl.DateTimeFormat(this._locale(), {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+    }).format(date);
+    return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+  }
+
   _buildHtml() {
     const state = this._state();
     if (!state) {
       return this._errorHtml(
-        `Entidad «${this._config.entity}» no encontrada. ` +
-          "¿Está instalada la integración PVPC?"
+        escapeHtml(this._t("entity_missing", { entity: this._config.entity }))
       );
     }
     const attrs = state.attributes || {};
@@ -288,10 +775,7 @@ class PvpcCard extends HTMLElement {
       (day) => Array.isArray(attrs[day]) && attrs[day].length > 0
     );
     if (!availableDays.length) {
-      return this._errorHtml(
-        "La entidad todavía no trae datos horarios. " +
-          "Los precios del día D se publican la víspera a las 20:15."
-      );
+      return this._errorHtml(escapeHtml(this._t("no_data")));
     }
     // La selección se mantiene aunque el día esté vacío: el aviso de
     // publicación es precisamente lo que debe verse en ese caso.
@@ -299,18 +783,19 @@ class PvpcCard extends HTMLElement {
     const hours = attrs[this._selected] || [];
     const currentIdx = this._currentHourIndex(hours);
     const unit = this._unit();
+    const locale = this._locale();
 
     // Chip "ahora" con el valor de la hora en curso.
     let nowChip = "";
     const nowRow = this._selected === "today" ? hours[currentIdx] : null;
     if (nowRow) {
-      const meta = PERIOD_META[nowRow.period] || PERIOD_META.P2;
+      const meta = this._periodMeta(nowRow.period);
       nowChip = `
         <div class="now">
           <span class="dot" style="background:${meta.color}"></span>
           <div>
-            <div class="now-value">${fmtNum(this._barValue(nowRow))} ${unit}</div>
-            <div class="now-label">ahora · ${meta.label}</div>
+            <div class="now-value">${fmtNum(this._barValue(nowRow), 3, locale)} ${unit}</div>
+            <div class="now-label">${escapeHtml(this._t("now_prefix"))}${escapeHtml(meta.label)}</div>
           </div>
         </div>`;
     }
@@ -318,7 +803,7 @@ class PvpcCard extends HTMLElement {
     const chips = this._config.days
       .map((day) => {
         const active = day === this._selected;
-        return `<button class="chip${active ? " active" : ""}" data-day="${day}">${DAY_LABELS[day]}</button>`;
+        return `<button class="chip${active ? " active" : ""}" data-day="${day}">${this._t(DAY_KEYS[day])}</button>`;
       })
       .join("");
 
@@ -328,19 +813,19 @@ class PvpcCard extends HTMLElement {
            <ha-icon icon="mdi:clock-outline"></ha-icon>
            <span>${
              this._selected === "tomorrow" && this._nowHour() < PUBLISH_HOUR
-               ? "El mercado eléctrico cierra a las 20h, los datos para mañana estarán disponibles a las 21h"
-               : "Aún no hay precios publicados para este día."
+               ? escapeHtml(this._t("publish_notice"))
+               : escapeHtml(this._t("no_prices_yet"))
            }</span>
          </div>`;
 
     const legend =
-      `<span class="legend-item"><span class="bar-swatch"></span>Energía</span>` +
-      `<span class="legend-item"><span class="bar-swatch dim"></span>Cargos</span>` +
+      `<span class="legend-item"><span class="bar-swatch"></span>${this._t("energy")}</span>` +
+      `<span class="legend-item"><span class="bar-swatch dim"></span>${this._t("charges")}</span>` +
       Object.entries(PERIOD_META)
-        .map(
-          ([key, meta]) =>
-            `<span class="legend-item"><span class="dot" style="background:${meta.color}"></span>${meta.label}</span>`
-        )
+        .map(([key]) => {
+          const meta = this._periodMeta(key);
+          return `<span class="legend-item"><span class="dot" style="background:${meta.color}"></span>${escapeHtml(meta.label)}</span>`;
+        })
         .join("");
 
     const stats =
@@ -350,22 +835,33 @@ class PvpcCard extends HTMLElement {
 
     const consumptionNote =
       this._config.mode === "cost" && this._config.consumption_kw != null
-        ? `<div class="note">Coste estimado con un consumo medio de ${fmtNum(
-            this._config.consumption_kw,
-            2
-          )} kW.</div>`
+        ? `<div class="note">${escapeHtml(
+            this._t("consumption_note", {
+              kw: fmtNum(this._config.consumption_kw, 2, locale),
+            })
+          )}</div>`
         : "";
+
+    const gear = `
+      <button class="gear" title="${escapeHtml(this._t("gear_label"))}" aria-label="${escapeHtml(
+        this._t("gear_label")
+      )}">
+        <ha-icon icon="mdi:cog"></ha-icon>
+      </button>`;
+
+    const dialog = this._opt ? this._optDialogHtml() : "";
 
     return `
       <ha-card>
         <div class="wrap">
+          ${gear}
           <div class="head">
             <div class="head-left">
               <div class="title">
                 <ha-icon icon="mdi:lightning-bolt"></ha-icon>
-                <span>${this._config.title}</span>
+                <span>${escapeHtml(this._config.title)}</span>
               </div>
-              <div class="subtitle">${dayLabelDate(this._selected)}</div>
+              <div class="subtitle">${escapeHtml(this.dayLabelDate(this._selected))}</div>
             </div>
             ${nowChip}
           </div>
@@ -375,10 +871,11 @@ class PvpcCard extends HTMLElement {
           ${consumptionNote}
           ${stats}
         </div>
-      </ha-card>`;
+      </ha-card>${dialog}`;
   }
 
   _chartSvg(hours, currentIdx) {
+    const locale = this._locale();
     const values = hours.map((row) => this._barValue(row));
     // El techo del eje queda apenas por encima del máximo real (+0,10 €).
     // Los techos «bonitos» redondeados (p. ej. 1 €) dejaban media gráfica
@@ -403,9 +900,10 @@ class PvpcCard extends HTMLElement {
       const y = yPos(value);
       const dash = step ? ' stroke-dasharray="3 4" opacity="0.55"' : "";
       grid += `<line x1="${padLeft}" y1="${y.toFixed(1)}" x2="${width - padRight}" y2="${y.toFixed(1)}" stroke="var(--divider-color, rgba(0,0,0,0.12))" stroke-width="1"${dash}/>`;
-      grid += `<text x="${padLeft - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--secondary-text-color, #777)">${fmtNum(value, 2)}</text>`;
+      grid += `<text x="${padLeft - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--secondary-text-color, #777)">${fmtNum(value, 2, locale)}</text>`;
     }
 
+    let columns = "";
     let bars = "";
     let separators = "";
     hours.forEach((row, index) => {
@@ -418,16 +916,35 @@ class PvpcCard extends HTMLElement {
       let yEnergy = yPos(energy);
       if (yEnergy < yTotal) yEnergy = yTotal;
       if (yEnergy > bottom - 1) yEnergy = bottom - 1;
-      const meta = PERIOD_META[row.period] || PERIOD_META.P2;
+      const meta = this._periodMeta(row.period);
       const isNow = index === currentIdx;
       const totalHeight = bottom - yTotal;
       const baseHeight = bottom - yEnergy;
       const copaHeight = yEnergy - yTotal;
-      const tooltip = `<title>${row.hour} · ${meta.label}&#10;Energía: ${fmtEur(
-        row.eur_kwh
-      )}/kWh&#10;Cargos: ${fmtEur(row.total_kwh - row.eur_kwh)}/kWh&#10;Total: ${fmtEur(
-        row.total_kwh
+      const tooltip = `<title>${row.hour} · ${escapeHtml(
+        meta.label
+      )}&#10;${this._t("tooltip_energy")} ${fmtEur(
+        row.eur_kwh,
+        3,
+        locale
+      )}/kWh&#10;${this._t("tooltip_charges")} ${fmtEur(
+        row.total_kwh - row.eur_kwh,
+        3,
+        locale
+      )}/kWh&#10;${this._t("tooltip_total")} ${fmtEur(
+        row.total_kwh,
+        3,
+        locale
       )}/kWh</title>`;
+      // Hora actual: columna tenue desde la base hasta encima de la flecha.
+      if (isNow) {
+        const colTop = padTop - 12;
+        columns += `<rect x="${x.toFixed(1)}" y="${colTop.toFixed(
+          1
+        )}" width="${barW.toFixed(1)}" height="${(bottom - colTop).toFixed(
+          1
+        )}" rx="2.5" fill="var(--primary-color, #03a9f4)" opacity="0.25"/>`;
+      }
       // Copa (resto de costes): opacidad reducida, con divisor respecto a la base.
       if (copaHeight >= 0.5) {
         bars += `<rect x="${x.toFixed(1)}" y="${yTotal.toFixed(1)}" width="${barW.toFixed(
@@ -448,11 +965,6 @@ class PvpcCard extends HTMLElement {
         meta.color
       }">${tooltip}</rect>`;
       if (isNow) {
-        bars += `<rect x="${x.toFixed(1)}" y="${yTotal.toFixed(1)}" width="${barW.toFixed(
-          1
-        )}" height="${totalHeight.toFixed(
-          1
-        )}" rx="2.5" fill="none" stroke="var(--primary-color, #03a9f4)" stroke-width="1.5"/>`;
         const cx = x + barW / 2;
         bars += `<path d="M ${cx.toFixed(1)} ${padTop - 3} l 4.5 -7 h -9 z" fill="var(--primary-color, #03a9f4)"/>`;
       }
@@ -466,12 +978,17 @@ class PvpcCard extends HTMLElement {
 
     const average = values.reduce((sum, value) => sum + value, 0) / count;
     const avgY = yPos(average);
-    const avgLine = `<line x1="${padLeft}" y1="${avgY.toFixed(1)}" x2="${width - padRight}" y2="${avgY.toFixed(1)}" stroke="var(--primary-color, #03a9f4)" stroke-width="0.8" stroke-dasharray="5 4" opacity="0.7"/><text x="${width - padRight}" y="${(avgY - 5).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--primary-color, #03a9f4)">media ${fmtNum(average)}</text>`;
+    const avgLine = `<line x1="${padLeft}" y1="${avgY.toFixed(1)}" x2="${width - padRight}" y2="${avgY.toFixed(1)}" stroke="var(--primary-color, #03a9f4)" stroke-width="0.8" stroke-dasharray="5 4" opacity="0.7"/><text x="${width - padRight}" y="${(avgY - 5).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--primary-color, #03a9f4)">${escapeHtml(
+      this._t("avg_short")
+    )} ${fmtNum(average, 3, locale)}</text>`;
 
-    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Gráfica de coste por hora" preserveAspectRatio="xMidYMid meet">${grid}${bars}${separators}${avgLine}${labels}</svg>`;
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(
+      this._t("chart_aria")
+    )}" preserveAspectRatio="xMidYMid meet">${grid}${columns}${bars}${separators}${avgLine}${labels}</svg>`;
   }
 
   _statsHtml(hours, unit) {
+    const locale = this._locale();
     const rows = hours.map((row) => ({ row, value: this._barValue(row) }));
     const average =
       rows.reduce((sum, item) => sum + item.value, 0) / rows.length;
@@ -484,16 +1001,16 @@ class PvpcCard extends HTMLElement {
     return `
       <div class="stats">
         <div class="stat">
-          <div class="stat-label">Media</div>
-          <div class="stat-value">${fmtNum(average)} ${unit}</div>
+          <div class="stat-label">${this._t("avg")}</div>
+          <div class="stat-value">${fmtNum(average, 3, locale)} ${unit}</div>
         </div>
         <div class="stat">
-          <div class="stat-label">Más barata</div>
-          <div class="stat-value good">${hourRange(cheapest.row.hour)} ~ ${fmtNum(cheapest.value)}</div>
+          <div class="stat-label">${this._t("cheapest")}</div>
+          <div class="stat-value good">${hourRange(cheapest.row.hour)} ~ ${fmtNum(cheapest.value, 3, locale)}</div>
         </div>
         <div class="stat">
-          <div class="stat-label">Más cara</div>
-          <div class="stat-value bad">${hourRange(mostExpensive.row.hour)} ~ ${fmtNum(mostExpensive.value)}</div>
+          <div class="stat-label">${this._t("priciest")}</div>
+          <div class="stat-value bad">${hourRange(mostExpensive.row.hour)} ~ ${fmtNum(mostExpensive.value, 3, locale)}</div>
         </div>
       </div>`;
   }
@@ -501,8 +1018,8 @@ class PvpcCard extends HTMLElement {
 
 const STYLES = `
   :host { display: block; }
-  .wrap { padding: 16px 16px 12px; box-sizing: border-box; color: var(--primary-text-color, #000); }
-  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .wrap { padding: 16px 16px 12px; box-sizing: border-box; color: var(--primary-text-color, #000); position: relative; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-right: 30px; }
   .title { display: flex; align-items: center; gap: 8px; font-size: 1.25em; font-weight: 500; }
   .title ha-icon { --mdc-icon-size: 24px; color: var(--primary-color, #03a9f4); }
   .subtitle { margin-top: 2px; font-size: 0.8em; color: var(--secondary-text-color, #777); }
@@ -510,6 +1027,13 @@ const STYLES = `
   .now-value { font-size: 1.05em; font-weight: 600; white-space: nowrap; }
   .now-label { font-size: 0.72em; color: var(--secondary-text-color, #777); }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
+  .gear {
+    position: absolute; top: 10px; right: 10px; z-index: 2;
+    background: none; border: none; padding: 4px; border-radius: 6px;
+    color: var(--secondary-text-color, #777); cursor: pointer;
+  }
+  .gear:hover { color: var(--primary-color, #03a9f4); }
+  .gear ha-icon { --mdc-icon-size: 20px; }
   .chips { display: flex; gap: 6px; margin: 12px 0 10px; flex-wrap: wrap; }
   .chip {
     border: 1px solid var(--divider-color, rgba(0,0,0,0.12));
@@ -548,6 +1072,43 @@ const STYLES = `
   .stat-value { font-size: 0.95em; font-weight: 600; margin-top: 2px; }
   .stat-value.good { color: var(--success-color, #43a047); }
   .stat-value.bad { color: var(--error-color, #e53935); }
+  .overlay {
+    position: fixed; inset: 0; z-index: 99;
+    background: rgba(0, 0, 0, 0.45);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .dialog {
+    background: var(--card-background-color, #fff);
+    color: var(--primary-text-color, #000);
+    border-radius: 12px; padding: 16px;
+    width: min(420px, 92vw); max-height: 80vh; overflow: auto;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    box-sizing: border-box;
+  }
+  .dialog-head { font-weight: 600; margin-bottom: 10px; }
+  .dialog-body { display: flex; flex-direction: column; gap: 10px; }
+  .dialog-msg { font-size: 0.9em; color: var(--secondary-text-color, #777); }
+  .dialog-msg.good { color: var(--success-color, #43a047); }
+  .dialog-msg.bad { color: var(--error-color, #e53935); }
+  .field { display: flex; flex-direction: column; gap: 4px; font-size: 0.85em; }
+  .field input {
+    padding: 6px 8px; border-radius: 8px;
+    border: 1px solid var(--divider-color, rgba(0,0,0,0.12));
+    background: var(--secondary-background-color, #f5f5f5);
+    color: inherit; font-family: inherit;
+  }
+  .dialog-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .btn {
+    border-radius: 8px; padding: 6px 14px; cursor: pointer;
+    font-family: inherit; font-size: 0.85em;
+    border: 1px solid var(--divider-color, rgba(0,0,0,0.12));
+    background: transparent; color: inherit;
+  }
+  .btn.primary {
+    background: var(--primary-color, #03a9f4);
+    border-color: var(--primary-color, #03a9f4);
+    color: var(--text-primary-color, #fff);
+  }
   @media (max-width: 420px) {
     .head { flex-direction: column; }
     .now { text-align: left; }

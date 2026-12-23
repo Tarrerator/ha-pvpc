@@ -1,0 +1,61 @@
+{
+  "config": {
+    "abort": {
+      "single_instance_allowed": "Ja existeix una configuració de PVPC en aquesta instància."
+    },
+    "error": {
+      "cannot_connect": "No s'ha pogut contactar amb l'API d'e·sios. Revisa la connexió i torna-ho a provar.",
+      "invalid_auth": "e·sios ha rebutjat el token (HTTP 401/403). Sol·licita'n un de nou a https://www.esios.ree.es/es/token"
+    },
+    "step": {
+      "user": {
+        "data": {
+          "geo": "Mercat elèctric",
+          "token": "Token d'e·sios"
+        },
+        "data_description": {
+          "geo": "Territori dels preus horaris que es consultaran.",
+          "token": "Token personal gratuït d'e·sios (arriba per correu en 1-2 minuts)."
+        },
+        "description": "Configura l'accés a l'API d'e·sios (Red Eléctrica de España) per al preu horari PVPC 2.0TD.",
+        "title": "PVPC (e·sios)"
+      }
+    }
+  },
+  "entity_sensor": {
+    "cost": {
+      "name": "Cost PVPC"
+    },
+    "price": {
+      "name": "Preu PVPC"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "consumption_kw": "Consum mitjà (kW)",
+          "fixed_daily": "Càrrecs fixos (€/dia)",
+          "tax_rate": "Impost electricitat (%)",
+          "toll_p1": "Peatge P1 punta (€/kWh)",
+          "toll_p2": "Peatge P2 plana (€/kWh)",
+          "toll_p3": "Peatge P3 vall (€/kWh)",
+          "update_interval": "Interval d'actualització (min)",
+          "vat_rate": "IVA (%)"
+        },
+        "data_description": {
+          "consumption_kw": "Opcional. Potència mitjana per estimar el cost horario en €/h.",
+          "fixed_daily": "Potència contractada + bon social + comptador, en €/dia.",
+          "tax_rate": "Impost de l'electricitat. Règim A vigent: 5,11269632 %.",
+          "toll_p1": "Peatge d'energia del període punta. Canvia'l si la teva factura indica altres valors.",
+          "toll_p2": "Peatge d'energia del període plana.",
+          "toll_p3": "Peatge d'energia del període vall.",
+          "update_interval": "Minuts entre descàrregues d'e·sios (mínim 5).",
+          "vat_rate": "IVA aplicat. General: 21 %."
+        },
+        "description": "Model de cost aplicat al preu de mercat. Els valors per defecte estan validats contra factures espanyoles de 2026; ajusta'ls a la teva factura.",
+        "title": "Opcions de PVPC"
+      }
+    }
+  }
+}
