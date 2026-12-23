@@ -118,16 +118,21 @@ assert.ok(
 assert.ok(html.includes(">Energía</span>"), "debe incluir Energía en la leyenda");
 assert.ok(html.includes(">Cargos</span>"), "debe incluir Cargos en la leyenda");
 assert.ok(
-  /class="subtitle">[A-ZÁÉÍÓÚÜ][a-záéíóúüñ]+ \d{1,2} de [A-ZÁÉÍÓÚÜ][a-záéíóúüñ]+ · Tarifa PVPC/.test(
+  /class="subtitle">[A-ZÁÉÍÓÚÜ][a-záéíóúüñ]+ \d{1,2} de [A-ZÁÉÍÓÚÜ][a-záéíóúüñ]+<\/div>/.test(
     html
   ),
-  "el subtítulo debe llevar la fecha completa en castellano y la tarifa"
+  "el subtítulo debe llevar solo la fecha completa en castellano"
+);
+assert.ok(!html.includes("e·sios"), "no debe citarse la fuente en ningún sitio");
+assert.ok(!html.includes('class="foot"'), "el pie con la fuente debe estar eliminado");
+assert.ok(
+  /stat-value good">[0-9]{2}:00-[0-9]{2}:00 ~ [0-9]/.test(html),
+  "la más barata debe mostrar la franja horaria y el precio"
 );
 assert.ok(
-  /Actualizado a las \d{2}:\d{2}/.test(html),
-  "el subtítulo debe indicar la hora de actualización completa"
+  /stat-value bad">[0-9]{2}:00-[0-9]{2}:00 ~ [0-9]/.test(html),
+  "la más cara debe mostrar la franja horaria y el precio"
 );
-assert.ok(!html.includes("e·sios ·"), "el subtítulo no debe citar la fuente");
 assert.ok(html.includes("Hoy"), "debe incluir el chip Hoy");
 assert.ok(html.includes("Mañana"), "debe incluir el chip Mañana");
 assert.ok(!html.includes("disabled"), "los chips nunca deben deshabilitarse");
@@ -171,7 +176,7 @@ console.log("  ok  sin datos: mensaje orientativo");
 assert.throws(() => card.setConfig(null), /configuración/);
 console.log("  ok  configuración nula lanza error");
 
-// Mañana vacía antes de las 22h: aviso de publicación.
+// Mañana vacía antes de las 20h: aviso de publicación.
 const hourMadrid = () => {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "Europe/Madrid",
@@ -193,18 +198,20 @@ card.hass = hassMananaVacia;
 card._selected = "tomorrow";
 card._render();
 html = card._shadow.innerHTML;
-if (hourMadrid() < 22) {
+if (hourMadrid() < 20) {
   assert.ok(
-    html.includes("La previsión para mañana estará disponible a las 22h"),
-    "antes de las 22h debe avisar de la hora de publicación"
+    html.includes(
+      "El mercado eléctrico cierra a las 20h, los datos para mañana estarán disponibles a las 20:15"
+    ),
+    "antes de las 20h debe avisar del cierre y de la publicación a las 20:15"
   );
-  console.log("  ok  mañana vacía antes de las 22h: aviso de publicación");
+  console.log("  ok  mañana vacía antes de las 20h: aviso de cierre y 20:15");
 } else {
   assert.ok(
     html.includes("Aún no hay precios publicados"),
-    "después de las 22h debe mostrar el aviso genérico"
+    "después de las 20h debe mostrar el aviso genérico"
   );
-  console.log("  ok  mañana vacía después de las 22h: aviso genérico");
+  console.log("  ok  mañana vacía después de las 20h: aviso genérico");
 }
 
 // Editor visual: la clase debe exponer getConfigForm() estático.

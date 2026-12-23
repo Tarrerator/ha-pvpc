@@ -21,11 +21,11 @@ _LOGGER = logging.getLogger(__name__)
 
 MADRID = ZoneInfo("Europe/Madrid")
 
-# e·sios publica la tarifa del día siguiente a las 22:00 hora peninsular.
-# Programamos un refresco puntual un minuto después para tenerla apenas
-# publicada, además del refresco periódico normal.
-PUBLISH_HOUR = 22
-PUBLISH_REFRESH_DELAY_MIN = 1
+# El mercado diario cierra a las 20:00 y e·sios publica la tarifa del
+# día siguiente sobre las 20:15 hora peninsular. Programamos un refresco
+# puntual quince minutos después, además del refresco periódico normal.
+PUBLISH_HOUR = 20
+PUBLISH_REFRESH_DELAY_MIN = 15
 
 WEEKDAY_NAMES = [
     "lunes",
@@ -42,8 +42,9 @@ class PvpcCoordinator(DataUpdateCoordinator):
     """Coordina la descarga y el cálculo de coste por hora.
 
     Mantiene tres días: ayer (referencia), hoy (precio vigente) y mañana
-    (se publica a las 22:00; hasta entonces viene vacío). Un refresco
-    puntual a las 22:01 trae la tarifa de mañana apenas publicada.
+    (se publica sobre las 20:15; hasta entonces viene vacío). Un refresco
+    puntual a las 20:15 trae la tarifa de mañana apenas publicada; el
+    sondeo periódico cubre la ventana hasta su cierre hacia las 20:46.
     """
 
     def __init__(
@@ -65,7 +66,7 @@ class PvpcCoordinator(DataUpdateCoordinator):
         self._publish_handle = None
         self._schedule_publish_refresh()
 
-    # ---- refresco programado tras la publicación de las 22:00 ----
+    # ---- refresco programado tras la publicación de las 20:15 ----
 
     def _seconds_until_next_publish(self) -> float:
         now = datetime.now(MADRID)

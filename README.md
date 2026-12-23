@@ -82,7 +82,7 @@ días y estadísticas). El YAML sigue siendo válido y equivalente:
 ```yaml
 type: custom:pvpc-card
 entity: sensor.pvpc_price   # opcional, sensor por defecto
-title: Coste de la luz      # opcional
+title: Coste de la luz (PVPC)   # opcional, este es el defecto
 mode: price                 # price = €/kWh total | cost = €/h
 consumption_kw: 0.9         # opcional, consumo medio (solo modo cost)
 days: [today, tomorrow]     # días disponibles en los chips
@@ -125,10 +125,13 @@ todo el día; en laborable P1 = 10:00-14:00 y 18:00-22:00, P2 = 08:00-10:00,
 usa el periodo que emite la API (indicador 1003/1004/1005), que es la
 fuente autorizada; la tabla de horarios queda como respaldo.
 
-Los precios del día D se publican a las 22:00 hora peninsular. La
-integración programa un refresco puntual a las 22:01 para traer la
-tarifa de mañana apenas publicada. Hasta entonces `tomorrow` viene
-vacío y la tarjeta avisa de que estará disponible a las 22h.
+Los precios del día D se publican la víspera sobre las 20:15 hora
+peninsular (el mercado diario cierra a las 20:00). La integración
+programa un refresco puntual a las 20:15 para traer la tarifa de
+mañana apenas publicada; el sondeo periódico cubre la ventana hasta su
+cierre de la serie hacia las 20:46. Hasta entonces `tomorrow` viene
+vacío y la tarjeta avisa: «El mercado eléctrico cierra a las 20h, los
+datos para mañana estarán disponibles a las 20:15».
 
 > **Aviso regulatorio**: los peajes, el impuesto y el IVA cambian con la
 > regulación. Los valores por defecto están validados contra facturas

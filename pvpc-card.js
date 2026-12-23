@@ -9,17 +9,18 @@
  *
  * Configuración:
  *   type: custom:pvpc-card
- *   entity: sensor.pvpc_price   # opcional
- *   title: Coste de la luz      # opcional
- *   mode: price                 # price (€/kWh) | cost (€/h)
- *   consumption_kw: 0.9         # opcional, para modo cost
- *   days: [today, tomorrow]     # días mostrables en los chips
+ *   entity: sensor.pvpc_price      # opcional
+ *   title: Coste de la luz (PVPC)  # opcional
+ *   mode: price                    # price (€/kWh) | cost (€/h)
+ *   consumption_kw: 0.9            # opcional, para modo cost
+ *   days: [today, tomorrow]        # días mostrables en los chips
  */
 
-const PVPC_CARD_VERSION = "0.3.0";
+const PVPC_CARD_VERSION = "0.3.1";
 const DEFAULT_ENTITY = "sensor.pvpc_price";
-// e·sios publica la tarifa del día siguiente a las 22:00 hora peninsular.
-const PUBLISH_HOUR = 22;
+// El mercado diario cierra a las 20:00 y e·sios publica la tarifa del
+// día siguiente sobre las 20:15 hora peninsular.
+const PUBLISH_HOUR = 20;
 
 const PERIOD_META = {
   P1: { label: "P1 punta", color: "var(--error-color, #e53935)" },
@@ -41,6 +42,13 @@ function fmtNum(value, digits = 3) {
 function fmtEur(value, digits = 3) {
   if (value == null || Number.isNaN(Number(value))) return "—";
   return fmtNum(value, digits) + " €";
+}
+
+/** Franja horaria de una hora: "03:00" -> "03:00-04:00". */
+function hourRange(hour) {
+  const start = parseInt(hour, 10);
+  const end = (start + 1) % 24;
+  return `${hour}-${String(end).padStart(2, "0")}:00`;
 }
 
 function dayLabelDate(dayKey) {
@@ -88,7 +96,7 @@ class PvpcCard extends HTMLElement {
       : [];
     this._config = {
       entity: config.entity || DEFAULT_ENTITY,
-      title: config.title != null ? String(config.title) : "Coste de la luz",
+      title: config.title != null ? String(config.title) : "Coste de la luz (PVPC)",
       mode: config.mode === "cost" ? "cost" : "price",
       consumption_kw:
         config.consumption_kw != null && config.consumption_kw !== ""
@@ -294,7 +302,7 @@ class PvpcCard extends HTMLElement {
     if (!availableDays.length) {
       return this._errorHtml(
         "La entidad todavía no trae datos horarios. " +
-          "Los precios del día D se publican a las 22:00."
+          "Los precios del día D se publican la víspera a las 20:15."
       );
     }
     // La selección se mantiene aunque el día esté vacío: el aviso de
@@ -303,13 +311,6 @@ class PvpcCard extends HTMLElement {
     const hours = attrs[this._selected] || [];
     const currentIdx = this._currentHourIndex(hours);
     const unit = this._unit();
-
-    const updated = attrs.updated_at
-      ? new Date(attrs.updated_at).toLocaleTimeString("es-ES", {
-          hour: "2-digit",
-          minute: "2-digit",
-        })
-      : null;
 
     // Chip "ahora" con el valor de la hora en curso.
     let nowChip = "";
@@ -339,7 +340,7 @@ class PvpcCard extends HTMLElement {
            <ha-icon icon="mdi:clock-outline"></ha-icon>
            <span>${
              this._selected === "tomorrow" && this._nowHour() < PUBLISH_HOUR
-               ? "La previsión para mañana estará disponible a las 22h."
+               ? "El mercado eléctrico cierra a las 20h, los datos para mañana estarán disponibles a las 20:15"
                : "Aún no hay precios publicados para este día."
            }</span>
          </div>`;
@@ -367,9 +368,6 @@ class PvpcCard extends HTMLElement {
           )} kW.</div>`
         : "";
 
-    const subParts = [dayLabelDate(this._selected), "Tarifa PVPC"];
-    if (updated) subParts.push(`Actualizado a las ${updated}`);
-
     return `
       <ha-card>
         <div class="wrap">
@@ -379,7 +377,7 @@ class PvpcCard extends HTMLElement {
                 <ha-icon icon="mdi:lightning-bolt"></ha-icon>
                 <span>${this._config.title}</span>
               </div>
-              <div class="subtitle">${subParts.join(" · ")}</div>
+              <div class="subtitle">${dayLabelDate(this._selected)}</div>
             </div>
             ${nowChip}
           </div>
@@ -388,9 +386,6 @@ class PvpcCard extends HTMLElement {
           <div class="legend">${legend}</div>
           ${consumptionNote}
           ${stats}
-          <div class="foot">
-            Datos: e·sios (REE) · pvpc-card v${PVPC_CARD_VERSION}
-          </div>
         </div>
       </ha-card>`;
   }
@@ -503,11 +498,11 @@ class PvpcCard extends HTMLElement {
         </div>
         <div class="stat">
           <div class="stat-label">Más barata</div>
-          <div class="stat-value good">${cheapest.row.hour} · ${fmtNum(cheapest.value)}</div>
+          <div class="stat-value good">${hourRange(cheapest.row.hour)} ~ ${fmtNum(cheapest.value)}</div>
         </div>
         <div class="stat">
           <div class="stat-label">Más cara</div>
-          <div class="stat-value bad">${mostExpensive.row.hour} · ${fmtNum(mostExpensive.value)}</div>
+          <div class="stat-value bad">${hourRange(mostExpensive.row.hour)} ~ ${fmtNum(mostExpensive.value)}</div>
         </div>
       </div>`;
   }
@@ -562,7 +557,6 @@ const STYLES = `
   .stat-value { font-size: 0.95em; font-weight: 600; margin-top: 2px; }
   .stat-value.good { color: var(--success-color, #43a047); }
   .stat-value.bad { color: var(--error-color, #e53935); }
-  .foot { margin-top: 10px; font-size: 0.68em; color: var(--secondary-text-color, #777); text-align: right; }
   @media (max-width: 420px) {
     .head { flex-direction: column; }
     .now { text-align: left; }

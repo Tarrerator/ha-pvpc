@@ -5,7 +5,7 @@ Ejecutar desde la raíz del repositorio::
     python3 tests/test_coordinator.py
 
 Cubre la construcción del coordinator, la programación del refresco de
-las 22:01, su cancelación y `_async_update_data` completo, incluida la
+las 20:15, su cancelación y `_async_update_data` completo, incluida la
 regresión del bug «'datetime.date' object has no attribute 'date'»
 (v0.2.2: `_build_day` recibía `date` y llamaba a `day.date()`).
 """
@@ -169,11 +169,11 @@ check(
 )
 
 now = datetime.now(MADRID)
-target = now.replace(hour=22, minute=1, second=0, microsecond=0)
+target = now.replace(hour=20, minute=15, second=0, microsecond=0)
 if now >= target:
     target += timedelta(days=1)
 check(
-    "delay apunta a las 22:01 Europe/Madrid",
+    "delay apunta a las 20:15 Europe/Madrid",
     approx(call["delay"], (target - now).total_seconds(), 2),
 )
 
@@ -203,7 +203,7 @@ for key, day in (("yesterday", today - timedelta(days=1)), ("today", today)):
     check(f"{key} stats presente", block["stats"] is not None)
     check(f"{key} stats horas == 24", block["stats"]["hours"] == 24)
 
-check("tomorrow vacío hasta las 22:00", data["tomorrow"]["hours"] == [])
+check("tomorrow vacío hasta las 20:00", data["tomorrow"]["hours"] == [])
 check("tomorrow stats None", data["tomorrow"]["stats"] is None)
 check("updated_at propagado", data["updated_at"] == "2026-12-22T20:46:58.000+01:00")
 check("fetched_at presente", "fetched_at" in data)
