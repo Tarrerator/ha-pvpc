@@ -4,8 +4,8 @@ Ejecutar desde la raíz del repositorio::
 
     python3 tests/test_coordinator.py
 
-Cubre la construcción del coordinator, la programación del refresco de
-las 20:15, su cancelación y `_async_update_data` completo, incluida la
+Cubre la construcción del coordinator, la consulta única diaria de
+las 21:00, su cancelación y `_async_update_data` completo, incluida la
 regresión del bug «'datetime.date' object has no attribute 'date'»
 (v0.2.2: `_build_day` recibía `date` y llamaba a `day.date()`).
 """
@@ -63,6 +63,7 @@ class DataUpdateCoordinator:
         self.hass = hass
         self.name = name
         self.update_interval = update_interval
+        self.data = None
         self.refresh_calls = 0
 
     async def async_request_refresh(self):
@@ -169,11 +170,11 @@ check(
 )
 
 now = datetime.now(MADRID)
-target = now.replace(hour=20, minute=15, second=0, microsecond=0)
+target = now.replace(hour=21, minute=0, second=0, microsecond=0)
 if now >= target:
     target += timedelta(days=1)
 check(
-    "delay apunta a las 20:15 Europe/Madrid",
+    "delay apunta a las 21:00 Europe/Madrid",
     approx(call["delay"], (target - now).total_seconds(), 2),
 )
 
@@ -207,6 +208,23 @@ check("tomorrow vacío hasta las 20:00", data["tomorrow"]["hours"] == [])
 check("tomorrow stats None", data["tomorrow"]["stats"] is None)
 check("updated_at propagado", data["updated_at"] == "2026-12-22T20:46:58.000+01:00")
 check("fetched_at presente", "fetched_at" in data)
+
+# ---- guarda de frescura: una sola consulta al día ------------------------
+# Sin datos previos siempre descarga.
+coord.data = None
+check("sin datos descarga", coord._fetch_needed(now) is True)
+# Antes del corte de las 21:00 no hay nada nuevo: no descarga.
+coord.data = data
+check("antes del corte no descarga", coord._fetch_needed(now) is False)
+# Después del corte con datos de ayer: sí descarga (la programada falló o
+# no ha ocurrido, y mañana ya está publicada).
+check("tras el corte con datos viejos descarga",
+      coord._fetch_needed(now.replace(hour=21, minute=5)) is True)
+# Después del corte con una descarga posterior al corte: no descarga.
+fresh = dict(data, fetched_at=now.replace(hour=21, minute=1).isoformat())
+coord.data = fresh
+check("tras el corte con datos frescos no descarga",
+      coord._fetch_needed(now.replace(hour=21, minute=5)) is False)
 
 # ---- _build_day directo con date (el bug exacto) -------------------------
 

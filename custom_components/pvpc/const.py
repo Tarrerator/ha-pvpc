@@ -44,4 +44,4 @@ DEFAULT_TAX_RATE = 5.11269632  # impuesto de la electricidad, % (régimen A)
 DEFAULT_VAT_RATE = 21.0  # IVA general, %
 DEFAULT_FIXED_DAILY = 0.354  # cargos fijos ≈ €/día (potencia+bono+contador)
 
-DEFAULT_UPDATE_INTERVAL = 30  # minutos entre descargas
+DEFAULT_UPDATE_INTERVAL = 30  # minutos entre sondeos; solo descarga si hay datos nuevos

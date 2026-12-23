@@ -16,11 +16,12 @@
  *   days: [today, tomorrow]        # días mostrables en los chips
  */
 
-const PVPC_CARD_VERSION = "0.3.1";
+const PVPC_CARD_VERSION = "0.3.2";
 const DEFAULT_ENTITY = "sensor.pvpc_price";
 // El mercado diario cierra a las 20:00 y e·sios publica la tarifa del
-// día siguiente sobre las 20:15 hora peninsular.
-const PUBLISH_HOUR = 20;
+// día siguiente sobre las 20:15; la integración consulta una sola vez
+// al día, a las 21:00, con la serie ya publicada y cerrada.
+const PUBLISH_HOUR = 21;
 
 const PERIOD_META = {
   P1: { label: "P1 punta", color: "var(--error-color, #e53935)" },
@@ -340,7 +341,7 @@ class PvpcCard extends HTMLElement {
            <ha-icon icon="mdi:clock-outline"></ha-icon>
            <span>${
              this._selected === "tomorrow" && this._nowHour() < PUBLISH_HOUR
-               ? "El mercado eléctrico cierra a las 20h, los datos para mañana estarán disponibles a las 20:15"
+               ? "El mercado eléctrico cierra a las 20h, los datos para mañana estarán disponibles a las 21h"
                : "Aún no hay precios publicados para este día."
            }</span>
          </div>`;

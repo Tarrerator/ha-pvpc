@@ -22,10 +22,11 @@ _LOGGER = logging.getLogger(__name__)
 MADRID = ZoneInfo("Europe/Madrid")
 
 # El mercado diario cierra a las 20:00 y e·sios publica la tarifa del
-# día siguiente sobre las 20:15 hora peninsular. Programamos un refresco
-# puntual quince minutos después, además del refresco periódico normal.
-PUBLISH_HOUR = 20
-PUBLISH_REFRESH_DELAY_MIN = 15
+# día siguiente sobre las 20:15 hora peninsular. Una sola consulta al
+# día, a las 21:00: la serie ya está publicada y cerrada, y no cambia
+# hasta el corte siguiente.
+PUBLISH_HOUR = 21
+PUBLISH_REFRESH_DELAY_MIN = 0
 
 WEEKDAY_NAMES = [
     "lunes",
@@ -42,9 +43,12 @@ class PvpcCoordinator(DataUpdateCoordinator):
     """Coordina la descarga y el cálculo de coste por hora.
 
     Mantiene tres días: ayer (referencia), hoy (precio vigente) y mañana
-    (se publica sobre las 20:15; hasta entonces viene vacío). Un refresco
-    puntual a las 20:15 trae la tarifa de mañana apenas publicada; el
-    sondeo periódico cubre la ventana hasta su cierre hacia las 20:46.
+    (se publica sobre las 20:15; hasta entonces viene vacío). Una sola
+    consulta al día a las 21:00 trae la serie completa: la tarifa de
+    mañana ya está publicada y cerrada hacia las 20:46. El sondeo
+    periódico no descarga nada si los datos guardados son posteriores al
+    último corte de las 21:00; solo reintenta si la consulta programada
+    falló, para no malgastar peticiones de un servicio público.
     """
 
     def __init__(
@@ -66,7 +70,7 @@ class PvpcCoordinator(DataUpdateCoordinator):
         self._publish_handle = None
         self._schedule_publish_refresh()
 
-    # ---- refresco programado tras la publicación de las 20:15 ----
+    # ---- consulta única diaria a las 21:00 ----
 
     def _seconds_until_next_publish(self) -> float:
         now = datetime.now(MADRID)
@@ -104,8 +108,35 @@ class PvpcCoordinator(DataUpdateCoordinator):
             self._publish_handle()
             self._publish_handle = None
 
+    def _fetch_needed(self, now: datetime) -> bool:
+        """True si hay datos nuevos que descargar.
+
+        La serie del día D queda cerrada hacia las 20:46 del día D-1 y
+        no cambia hasta el corte de las 21:00 del día D. Si ya existe
+        una descarga posterior a ese corte, consultar de nuevo sería
+        gastar una petición inútil contra el servicio público.
+        """
+        if self.data is None:
+            return True
+        cutoff = now.replace(
+            hour=PUBLISH_HOUR, minute=0, second=0, microsecond=0
+        )
+        if now < cutoff:
+            return False
+        fetched = self.data.get("fetched_at")
+        if not fetched:
+            return True
+        try:
+            fetched_dt = datetime.fromisoformat(fetched)
+        except ValueError:
+            return True
+        return fetched_dt < cutoff
+
     async def _async_update_data(self) -> dict:
         now = datetime.now(MADRID)
+        if not self._fetch_needed(now):
+            _LOGGER.debug("Datos vigentes tras el corte; se omite la consulta")
+            return self.data
         today = now.date()
         try:
             days, updated = await self.client.async_fetch_pvpc(

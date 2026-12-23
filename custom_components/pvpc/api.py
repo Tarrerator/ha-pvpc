@@ -8,9 +8,11 @@ su periodo, así que la serie horaria completa es la unión de los tres y el
 periodo de cada hora queda determinado por el indicador que la emite.
 
 Los precios del día D se publican la víspera sobre las 20:15 hora
-peninsular (el mercado diario cierra a las 20:00; la integración
-programa un refresco a las 20:15 y el sondeo periódico cubre la
-ventana hasta el cierre de la serie hacia las 20:46).
+peninsular (el mercado diario cierra a las 20:00; la serie queda
+cerrada hacia las 20:46). La integración hace una sola consulta al
+día, a las 21:00, cuando la tarifa de mañana ya está publicada; el
+sondeo periódico no descarga si los datos guardados son posteriores a
+ese corte, para no malgastar peticiones del servicio público.
 """
 
 from __future__ import annotations

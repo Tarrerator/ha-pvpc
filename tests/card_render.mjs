@@ -176,7 +176,7 @@ console.log("  ok  sin datos: mensaje orientativo");
 assert.throws(() => card.setConfig(null), /configuración/);
 console.log("  ok  configuración nula lanza error");
 
-// Mañana vacía antes de las 20h: aviso de publicación.
+// Mañana vacía antes de las 21h: aviso de publicación.
 const hourMadrid = () => {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "Europe/Madrid",
@@ -198,20 +198,20 @@ card.hass = hassMananaVacia;
 card._selected = "tomorrow";
 card._render();
 html = card._shadow.innerHTML;
-if (hourMadrid() < 20) {
+if (hourMadrid() < 21) {
   assert.ok(
     html.includes(
-      "El mercado eléctrico cierra a las 20h, los datos para mañana estarán disponibles a las 20:15"
+      "El mercado eléctrico cierra a las 20h, los datos para mañana estarán disponibles a las 21h"
     ),
-    "antes de las 20h debe avisar del cierre y de la publicación a las 20:15"
+    "antes de las 21h debe avisar del cierre y de la publicación a las 21h"
   );
-  console.log("  ok  mañana vacía antes de las 20h: aviso de cierre y 20:15");
+  console.log("  ok  mañana vacía antes de las 21h: aviso de cierre y 21h");
 } else {
   assert.ok(
     html.includes("Aún no hay precios publicados"),
-    "después de las 20h debe mostrar el aviso genérico"
+    "después de las 21h debe mostrar el aviso genérico"
   );
-  console.log("  ok  mañana vacía después de las 20h: aviso genérico");
+  console.log("  ok  mañana vacía después de las 21h: aviso genérico");
 }
 
 // Editor visual: la clase debe exponer getConfigForm() estático.

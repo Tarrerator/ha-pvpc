@@ -126,12 +126,13 @@ usa el periodo que emite la API (indicador 1003/1004/1005), que es la
 fuente autorizada; la tabla de horarios queda como respaldo.
 
 Los precios del día D se publican la víspera sobre las 20:15 hora
-peninsular (el mercado diario cierra a las 20:00). La integración
-programa un refresco puntual a las 20:15 para traer la tarifa de
-mañana apenas publicada; el sondeo periódico cubre la ventana hasta su
-cierre de la serie hacia las 20:46. Hasta entonces `tomorrow` viene
-vacío y la tarjeta avisa: «El mercado eléctrico cierra a las 20h, los
-datos para mañana estarán disponibles a las 20:15».
+peninsular (el mercado diario cierra a las 20:00; la serie queda
+cerrada hacia las 20:46). La integración hace una sola consulta al
+día, a las 21:00, cuando la tarifa de mañana ya está publicada; el
+sondeo periódico no vuelve a descargar si los datos guardados son
+posteriores a ese corte. Hasta entonces `tomorrow` viene vacío y la
+tarjeta avisa: «El mercado eléctrico cierra a las 20h, los datos para
+mañana estarán disponibles a las 21h».
 
 > **Aviso regulatorio**: los peajes, el impuesto y el IVA cambian con la
 > regulación. Los valores por defecto están validados contra facturas
