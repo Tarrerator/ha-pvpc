@@ -16,7 +16,7 @@
  *   days: [today, tomorrow]     # días mostrables en los chips
  */
 
-const PVPC_CARD_VERSION = "0.2.0";
+const PVPC_CARD_VERSION = "0.3.0";
 const DEFAULT_ENTITY = "sensor.pvpc_price";
 // e·sios publica la tarifa del día siguiente a las 22:00 hora peninsular.
 const PUBLISH_HOUR = 22;
@@ -47,12 +47,14 @@ function dayLabelDate(dayKey) {
   const date = new Date();
   if (dayKey === "yesterday") date.setDate(date.getDate() - 1);
   if (dayKey === "tomorrow") date.setDate(date.getDate() + 1);
-  const text = date.toLocaleDateString("es-ES", {
+  const parts = new Intl.DateTimeFormat("es-ES", {
     weekday: "long",
     day: "numeric",
-    month: "short",
-  });
-  return text.charAt(0).toUpperCase() + text.slice(1);
+    month: "long",
+  }).formatToParts(date);
+  const get = (type) => (parts.find((part) => part.type === type) || {}).value || "";
+  const cap = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+  return `${cap(get("weekday"))} ${get("day")} de ${cap(get("month"))}`;
 }
 
 function niceCeil(value) {
@@ -114,33 +116,72 @@ class PvpcCard extends HTMLElement {
     return 4;
   }
 
-  getConfig() {
-    return [
-      {
-        name: "entity",
-        required: false,
-        selector: { entity: [{ domain: "sensor" }] },
-      },
-      { name: "title", required: false, selector: { text: {} } },
-      {
-        name: "mode",
-        required: false,
-        selector: {
-          select: {
-            mode: "dropdown",
-            options: [
-              { value: "price", label: "Precio total (€/kWh)" },
-              { value: "cost", label: "Coste horario (€/h)" },
-            ],
+  /**
+   * Formulario de configuración para el editor visual de Lovelace.
+   * El frontend actual (HA 2026.12) solo habilita el modo GUI si la clase
+   * de la tarjeta expone getConfigForm()/getConfigElement()/getConfigEditor()
+   * como método estático; el getConfig() de instancia ya no se consulta.
+   */
+  static getConfigForm() {
+    return {
+      schema: [
+        {
+          name: "entity",
+          label: "Entidad de precios",
+          selector: { entity: { filter: { domain: "sensor" } } },
+        },
+        {
+          name: "title",
+          label: "Título de la tarjeta",
+          selector: { text: {} },
+        },
+        {
+          name: "mode",
+          label: "Modo de visualización",
+          selector: {
+            select: {
+              mode: "dropdown",
+              options: [
+                { value: "price", label: "Precio total (€/kWh)" },
+                { value: "cost", label: "Coste horario (€/h)" },
+              ],
+            },
           },
         },
-      },
-      {
-        name: "consumption_kw",
-        required: false,
-        selector: { number: { min: 0, max: 20, step: 0.1 } },
-      },
-    ];
+        {
+          name: "consumption_kw",
+          label: "Consumo medio (kW)",
+          selector: {
+            number: {
+              min: 0,
+              max: 20,
+              step: 0.1,
+              mode: "box",
+              unit_of_measurement: "kW",
+            },
+          },
+        },
+        {
+          name: "days",
+          label: "Días disponibles",
+          selector: {
+            select: {
+              multiple: true,
+              options: [
+                { value: "yesterday", label: "Ayer" },
+                { value: "today", label: "Hoy" },
+                { value: "tomorrow", label: "Mañana" },
+              ],
+            },
+          },
+        },
+        {
+          name: "show_stats",
+          label: "Mostrar estadísticas",
+          selector: { boolean: {} },
+        },
+      ],
+    };
   }
 
   // ---- datos -------------------------------------------------------------
@@ -304,7 +345,8 @@ class PvpcCard extends HTMLElement {
          </div>`;
 
     const legend =
-      `<span class="legend-item"><span class="line-swatch"></span>Energía</span>` +
+      `<span class="legend-item"><span class="bar-swatch"></span>Energía</span>` +
+      `<span class="legend-item"><span class="bar-swatch dim"></span>Cargos</span>` +
       Object.entries(PERIOD_META)
         .map(
           ([key, meta]) =>
@@ -325,6 +367,9 @@ class PvpcCard extends HTMLElement {
           )} kW.</div>`
         : "";
 
+    const subParts = [dayLabelDate(this._selected), "Tarifa PVPC"];
+    if (updated) subParts.push(`Actualizado a las ${updated}`);
+
     return `
       <ha-card>
         <div class="wrap">
@@ -334,11 +379,7 @@ class PvpcCard extends HTMLElement {
                 <ha-icon icon="mdi:lightning-bolt"></ha-icon>
                 <span>${this._config.title}</span>
               </div>
-              <div class="subtitle">
-                ${dayLabelDate(this._selected)} · PVPC 2.0TD · e·sios${
-                  updated ? ` · act. ${updated}` : ""
-                }
-              </div>
+              <div class="subtitle">${subParts.join(" · ")}</div>
             </div>
             ${nowChip}
           </div>
@@ -380,29 +421,56 @@ class PvpcCard extends HTMLElement {
     }
 
     let bars = "";
+    let separators = "";
     hours.forEach((row, index) => {
-      const value = values[index];
+      const total = values[index];
+      const energy = this._lineValue(row);
       const x = padLeft + index * slot + (slot - barW) / 2;
-      const y = yPos(value);
+      const bottom = padTop + innerH;
+      let yTotal = yPos(total);
+      if (bottom - yTotal < 1.5) yTotal = bottom - 1.5;
+      let yEnergy = yPos(energy);
+      if (yEnergy < yTotal) yEnergy = yTotal;
+      if (yEnergy > bottom - 1) yEnergy = bottom - 1;
       const meta = PERIOD_META[row.period] || PERIOD_META.P2;
       const isNow = index === currentIdx;
-      const barHeight = Math.max(1.5, padTop + innerH - y);
-      bars += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${barHeight.toFixed(1)}" rx="2.5" fill="${meta.color}" opacity="${isNow ? 1 : 0.82}"${isNow ? ' stroke="var(--primary-color, #03a9f4)" stroke-width="1.5"' : ""}><title>${row.hour} · ${meta.label}&#10;Energía: ${fmtEur(row.eur_kwh)}/kWh&#10;Total: ${fmtEur(row.total_kwh)}/kWh</title></rect>`;
+      const totalHeight = bottom - yTotal;
+      const baseHeight = bottom - yEnergy;
+      const copaHeight = yEnergy - yTotal;
+      const tooltip = `<title>${row.hour} · ${meta.label}&#10;Energía: ${fmtEur(
+        row.eur_kwh
+      )}/kWh&#10;Cargos: ${fmtEur(row.total_kwh - row.eur_kwh)}/kWh&#10;Total: ${fmtEur(
+        row.total_kwh
+      )}/kWh</title>`;
+      // Copa (resto de costes): opacidad reducida, con divisor respecto a la base.
+      if (copaHeight >= 0.5) {
+        bars += `<rect x="${x.toFixed(1)}" y="${yTotal.toFixed(1)}" width="${barW.toFixed(
+          1
+        )}" height="${copaHeight.toFixed(1)}" rx="2.5" fill="${
+          meta.color
+        }" opacity="0.75">${tooltip}</rect>`;
+        separators += `<line class="seg" x1="${x.toFixed(1)}" y1="${yEnergy.toFixed(
+          1
+        )}" x2="${(x + barW).toFixed(1)}" y2="${yEnergy.toFixed(
+          1
+        )}" stroke="var(--card-background-color, #fff)" stroke-width="1"/>`;
+      }
+      // Base (precio de la energía): opacidad completa.
+      bars += `<rect x="${x.toFixed(1)}" y="${yEnergy.toFixed(1)}" width="${barW.toFixed(
+        1
+      )}" height="${baseHeight.toFixed(1)}" rx="2.5" fill="${
+        meta.color
+      }">${tooltip}</rect>`;
       if (isNow) {
+        bars += `<rect x="${x.toFixed(1)}" y="${yTotal.toFixed(1)}" width="${barW.toFixed(
+          1
+        )}" height="${totalHeight.toFixed(
+          1
+        )}" rx="2.5" fill="none" stroke="var(--primary-color, #03a9f4)" stroke-width="1.5"/>`;
         const cx = x + barW / 2;
         bars += `<path d="M ${cx.toFixed(1)} ${padTop - 3} l 4.5 -7 h -9 z" fill="var(--primary-color, #03a9f4)"/>`;
       }
     });
-
-    // Línea del precio de energía: la parte "limpia" del coste.
-    const points = hours
-      .map((row, index) => {
-        const cx = padLeft + index * slot + slot / 2;
-        const cy = yPos(this._lineValue(row));
-        return `${cx.toFixed(1)},${cy.toFixed(1)}`;
-      })
-      .join(" ");
-    const energyLine = `<polyline points="${points}" fill="none" stroke="var(--primary-text-color, #000)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.9"><title>Precio de energía (€/kWh)</title></polyline>`;
 
     let labels = "";
     for (let index = 0; index < count; index += 3) {
@@ -412,9 +480,9 @@ class PvpcCard extends HTMLElement {
 
     const average = values.reduce((sum, value) => sum + value, 0) / count;
     const avgY = yPos(average);
-    const avgLine = `<line x1="${padLeft}" y1="${avgY.toFixed(1)}" x2="${width - padRight}" y2="${avgY.toFixed(1)}" stroke="var(--primary-color, #03a9f4)" stroke-width="1.2" stroke-dasharray="5 4" opacity="0.7"/><text x="${width - padRight}" y="${(avgY - 5).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--primary-color, #03a9f4)">media ${fmtNum(average)}</text>`;
+    const avgLine = `<line x1="${padLeft}" y1="${avgY.toFixed(1)}" x2="${width - padRight}" y2="${avgY.toFixed(1)}" stroke="var(--primary-color, #03a9f4)" stroke-width="0.8" stroke-dasharray="5 4" opacity="0.7"/><text x="${width - padRight}" y="${(avgY - 5).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--primary-color, #03a9f4)">media ${fmtNum(average)}</text>`;
 
-    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Gráfica de coste por hora" preserveAspectRatio="xMidYMid meet">${grid}${bars}${energyLine}${avgLine}${labels}</svg>`;
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Gráfica de coste por hora" preserveAspectRatio="xMidYMid meet">${grid}${bars}${separators}${avgLine}${labels}</svg>`;
   }
 
   _statsHtml(hours, unit) {
@@ -482,7 +550,8 @@ const STYLES = `
   .error ha-icon, .empty ha-icon { --mdc-icon-size: 28px; }
   .legend { display: flex; gap: 14px; margin-top: 8px; flex-wrap: wrap; }
   .legend-item { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75em; color: var(--secondary-text-color, #777); }
-  .line-swatch { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--primary-text-color, #000); }
+  .bar-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--secondary-text-color, #999); }
+  .bar-swatch.dim { opacity: 0.75; }
   .note { margin-top: 8px; font-size: 0.75em; color: var(--secondary-text-color, #777); }
   .stats {
     display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;

@@ -99,13 +99,35 @@ card.hass = hass;
 let html = card._shadow.innerHTML;
 
 assert.ok(html.includes("<svg"), "debe generar un SVG");
+// 24 horas x (base + copa) + 1 contorno de la hora actual = 49 rects.
 assert.equal(
   (html.match(/<rect/g) || []).length,
-  24,
-  "debe dibujar 24 barras"
+  49,
+  "debe dibujar 24 barras divididas en base y copa, más el contorno de ahora"
 );
-assert.ok(html.includes("<polyline"), "debe dibujar la línea de energía");
+assert.equal(
+  (html.match(/class="seg"/g) || []).length,
+  24,
+  "cada barra dividida lleva su divisor entre base y copa"
+);
+assert.ok(!html.includes("<polyline"), "ya no debe dibujar la línea de energía");
+assert.ok(
+  html.includes('opacity="0.75"'),
+  "la copa debe dibujarse con opacidad reducida"
+);
 assert.ok(html.includes(">Energía</span>"), "debe incluir Energía en la leyenda");
+assert.ok(html.includes(">Cargos</span>"), "debe incluir Cargos en la leyenda");
+assert.ok(
+  /class="subtitle">[A-ZÁÉÍÓÚÜ][a-záéíóúüñ]+ \d{1,2} de [A-ZÁÉÍÓÚÜ][a-záéíóúüñ]+ · Tarifa PVPC/.test(
+    html
+  ),
+  "el subtítulo debe llevar la fecha completa en castellano y la tarifa"
+);
+assert.ok(
+  /Actualizado a las \d{2}:\d{2}/.test(html),
+  "el subtítulo debe indicar la hora de actualización completa"
+);
+assert.ok(!html.includes("e·sios ·"), "el subtítulo no debe citar la fuente");
 assert.ok(html.includes("Hoy"), "debe incluir el chip Hoy");
 assert.ok(html.includes("Mañana"), "debe incluir el chip Mañana");
 assert.ok(!html.includes("disabled"), "los chips nunca deben deshabilitarse");
@@ -113,7 +135,7 @@ assert.ok(html.includes("media"), "debe incluir la línea de media");
 assert.ok(html.includes("Más barata"), "debe incluir estadísticas");
 assert.ok(html.includes("P1 punta"), "debe incluir la leyenda P1");
 assert.ok(html.includes("<title>"), "debe incluir tooltips");
-console.log("  ok  modo price: 24 barras, línea de energía, chips, media, stats y leyenda");
+console.log("  ok  modo price: barras base+copa, divisors, chips, media, stats y leyenda");
 
 // Modo coste: valores en €/h.
 card.setConfig({ mode: "cost", consumption_kw: 0.9 });
@@ -184,5 +206,19 @@ if (hourMadrid() < 22) {
   );
   console.log("  ok  mañana vacía después de las 22h: aviso genérico");
 }
+
+// Editor visual: la clase debe exponer getConfigForm() estático.
+const form = PvpcCard.getConfigForm();
+assert.ok(form && Array.isArray(form.schema), "getConfigForm debe devolver un schema");
+assert.deepEqual(
+  form.schema.map((entry) => entry.name),
+  ["entity", "title", "mode", "consumption_kw", "days", "show_stats"],
+  "el schema debe cubrir todas las opciones de la tarjeta"
+);
+assert.ok(
+  form.schema.every((entry) => entry.selector && typeof entry.selector === "object"),
+  "cada entrada del schema debe llevar su selector"
+);
+console.log("  ok  editor visual: getConfigForm() estático con 6 opciones");
 
 console.log("\nRender de pvpc-card verificado sin navegador.");
