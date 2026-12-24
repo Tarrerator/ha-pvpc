@@ -35,11 +35,9 @@ function makeStubEl() {
 globalThis.HTMLElement = class {
   attachShadow() {
     const main = makeStubEl();
-    const dlg = makeStubEl();
     return {
       innerHTML: "",
-      querySelector: (sel) =>
-        sel === ".card-main" ? main : sel === ".dialog-host" ? dlg : null,
+      querySelector: (sel) => (sel === ".card-main" ? main : null),
       querySelectorAll: () => [],
     };
   }
@@ -130,10 +128,6 @@ assert.ok(
   "la copa debe rellenarse con el patrón cebra"
 );
 assert.ok(
-  html.includes('class="gear"'),
-  "debe incluir el engranaje de configuración"
-);
-assert.ok(
   html.includes('opacity="0.25"'),
   "la hora actual debe marcarse con una columna tenue"
 );
@@ -162,16 +156,16 @@ assert.ok(
 assert.ok(!html.includes("e·sios"), "no debe citarse la fuente en ningún sitio");
 assert.ok(!html.includes('class="foot"'), "el pie con la fuente debe estar eliminado");
 assert.ok(
-  /stat-value good"><span class="stat-hours">[0-9]{2}:00-[0-9]{2}:00<\/span><span class="stat-price">[0-9.,]+ €\/kWh<\/span>/.test(
+  /stat-label">Más barata <span class="stat-range">\([0-9]{2}:00-[0-9]{2}:00\)<\/span><\/div>\s*<div class="stat-value good">[0-9.,]+ €\/kWh<\/div>/.test(
     html
   ),
-  "la más barata debe mostrar franja y precio con unidades, en dos líneas"
+  "la más barata debe llevar la franja junto al título y el precio en la segunda línea"
 );
 assert.ok(
-  /stat-value bad"><span class="stat-hours">[0-9]{2}:00-[0-9]{2}:00<\/span><span class="stat-price">[0-9.,]+ €\/kWh<\/span>/.test(
+  /stat-label">Más cara <span class="stat-range">\([0-9]{2}:00-[0-9]{2}:00\)<\/span><\/div>\s*<div class="stat-value bad">[0-9.,]+ €\/kWh<\/div>/.test(
     html
   ),
-  "la más cara debe mostrar franja y precio con unidades, en dos líneas"
+  "la más cara debe llevar la franja junto al título y el precio en la segunda línea"
 );
 assert.ok(
   html.includes('class="now-badge"') && html.includes('class="now-arrow"'),
@@ -299,33 +293,21 @@ html = card._main.innerHTML;
 assert.ok(html.includes("Hoxe"), "galego: chip Hoxe");
 console.log("  ok  i18n: ca, val, eu y gl traducen la tarjeta");
 
-// ---- v0.5.0: diálogo estable, mini-db de compañías y categorías CNMC ----
+// ---- v0.5.4: la configuración vive solo en la integración ----
 
-// El cuerpo se pinta en .card-main; el diálogo vive en su propio
-// contenedor, de modo que repintar la tarjeta no roba el foco.
+// El cuerpo se pinta en .card-main; el diálogo de opciones de la tarjeta
+// se ha retirado por completo (la configuración es de la integración).
 card.setConfig({});
 card.hass = hass;
 card._selected = "today";
-card._opt = null;
 card._render();
 assert.ok(
   card._main.innerHTML.includes("<svg"),
   "el cuerpo de la tarjeta se pinta en .card-main"
 );
 assert.ok(
-  !card._main.innerHTML.includes("overlay"),
-  "el diálogo no debe formar parte del HTML del cuerpo"
-);
-assert.equal(card._dlgHost.innerHTML, "", "sin opciones abiertas, el diálogo está vacío");
-
-// Resolución de la mini-db embebida en la tarjeta.
-assert.equal(card._companyValues("custom"), null, "«custom» no resuelve valores");
-const gpValues = card._companyValues("gas_power");
-assert.ok(gpValues && gpValues.toll_p1 === 0.097553, "gas_power resuelve sus peajes");
-assert.deepEqual(
-  card._companyValues("average"),
-  gpValues,
-  "con una sola compañía, el promedio coincide con sus valores"
+  !source.includes("data-opt-save") && !source.includes("dialog-host"),
+  "el diálogo de opciones de la tarjeta debe estar retirado"
 );
 
 // Paridad entre la mini-db embebida y companies.json del backend.
@@ -341,52 +323,6 @@ const backendDb = JSON.parse(
   )
 );
 assert.deepEqual(embedded, backendDb, "la mini-db de la tarjeta debe coincidir con companies.json");
-
-// Diálogo con compañía elegida: desplegable, campos bloqueados y grupos CNMC.
-card._opt = {
-  phase: "form",
-  flowId: "x",
-  step: {},
-  values: {
-    company: "gas_power",
-    toll_p1: "0.097553",
-    toll_p2: "0.029267",
-    toll_p3: "0.003292",
-    tax_rate: "5.11269632",
-    vat_rate: "21",
-    fixed_daily: "0.354",
-    consumption_kw: "0.9",
-    update_interval: "30",
-  },
-  formErrors: null,
-};
-card._renderDialog();
-let dlg = card._dlgHost.innerHTML;
-assert.ok(
-  dlg.includes('data-opt-key="company"'),
-  "el diálogo debe traer el desplegable de compañía"
-);
-assert.ok(
-  dlg.includes("Gas &amp; Power, S.A."),
-  "el desplegable debe listar la compañía de la mini-db"
-);
-assert.ok(dlg.includes("Promedio"), "el desplegable debe incluir «Promedio»");
-assert.ok(dlg.includes("Personalizado"), "el desplegable debe incluir «Personalizado»");
-assert.equal(
-  (dlg.match(/ disabled/g) || []).length,
-  6,
-  "con compañía elegida, los 6 campos de la mini-db se bloquean"
-);
-assert.ok(dlg.includes("Costes regulados"), "debe agrupar los costes regulados (CNMC)");
-assert.ok(dlg.includes("Impuestos"), "debe agrupar los impuestos (CNMC)");
-assert.ok(dlg.includes("Término fijo y cargos"), "debe agrupar el término fijo");
-assert.ok(dlg.includes("Estimación y refresco"), "debe agrupar estimación y refresco");
-
-// «Personalizado» libera los campos.
-card._opt.values.company = "custom";
-card._renderDialog();
-dlg = card._dlgHost.innerHTML;
-assert.ok(!dlg.includes(" disabled"), "en «Personalizado» ningún campo debe bloquearse");
-console.log("  ok  v0.5.0: diálogo estable, mini-db, categorías CNMC y bloqueo por compañía");
+console.log("  ok  v0.5.4: sin diálogo de opciones y mini-db en parity con el backend");
 
 console.log("\nRender de pvpc-card verificado sin navegador.");

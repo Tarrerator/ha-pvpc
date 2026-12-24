@@ -16,9 +16,6 @@
  *   days: [today, tomorrow]        # días mostrables en los chips
  *
  * v0.4.0:
- *   - Engranaje de configuración arriba a la derecha: abre el flujo de
- *     opciones de la integración pvpc (API HTTP oficial de options flow)
- *     en un diálogo propio, sin dependencias del frontend.
  *   - La hora actual se marca con una columna tenue (25 %) desde la base
  *     hasta encima de la flecha, en lugar del contorno de la barra.
  *   - Traducciones: castellano, inglés, catalán, gallego y euskara.
@@ -27,12 +24,16 @@
  *   - El chip «ahora» lleva un badge redondeado con el punto del periodo
  *     y la flecha de la hora actual de la gráfica, sobre el azul tenue
  *     de la columna now.
- *   - «Más barata»/«Más cara» en dos líneas, con unidades en la tarifa.
- *   - Guarda de firma en el diálogo de opciones: ya no se repinta en
- *     cada refresco de hass y los inputs conservan el foco.
+ *
+ * v0.5.4:
+ *   - La configuración vive solo en la integración: se retiran el
+ *     engranaje y el diálogo de opciones de la tarjeta.
+ *   - Badge «ahora» más alto: punto y flecha apilados, sin solaparse.
+ *   - Estadísticas del pie: la franja horaria acompaña al título y el
+ *     precio ocupa la segunda línea, igual que la media.
  */
 
-const PVPC_CARD_VERSION = "0.5.3";
+const PVPC_CARD_VERSION = "0.5.4";
 const DEFAULT_ENTITY = "sensor.pvpc_price";
 // El mercado diario cierra a las 20:00 y e·sios publica la tarifa del
 // día siguiente sobre las 20:15; la integración consulta una sola vez
@@ -47,19 +48,6 @@ const PERIOD_META = {
 
 const DAY_KEYS = { yesterday: "day_yesterday", today: "day_today", tomorrow: "day_tomorrow" };
 const DAY_ORDER = ["yesterday", "today", "tomorrow"];
-
-// Campos del flujo de opciones de la integración (mismo orden y claves
-// que PvpcOptionsFlow en custom_components/pvpc/config_flow.py).
-// Agrupados según las categorías oficiales de factura de la CNMC:
-// costes regulados (peajes de acceso y cargos), impuestos, término fijo
-// y cargos, y estimación/refresco. La energía de mercado no se configura
-// aquí: llega del mercado vía e·sios.
-const OPTION_GROUPS = [
-  { key: "grp_regulada", fields: ["toll_p1", "toll_p2", "toll_p3"] },
-  { key: "grp_impuestos", fields: ["tax_rate", "vat_rate"] },
-  { key: "grp_fijos", fields: ["fixed_daily"] },
-  { key: "grp_estimacion", fields: ["consumption_kw", "update_interval"] },
-];
 
 // Claves numéricas que gestiona la mini-db de compañías (companies.json).
 const COMPANY_KEYS = [
@@ -94,17 +82,6 @@ const COMPANIES_DB = /* companies-json-begin */
 /* companies-json-end */
 ;
 
-const OPTION_FIELDS = [
-  { key: "toll_p1", step: 0.000001 },
-  { key: "toll_p2", step: 0.000001 },
-  { key: "toll_p3", step: 0.000001 },
-  { key: "tax_rate", step: 0.000001 },
-  { key: "vat_rate", step: 0.01 },
-  { key: "fixed_daily", step: 0.001 },
-  { key: "consumption_kw", step: 0.1 },
-  { key: "update_interval", step: 1 },
-];
-
 // Textos de la tarjeta por lengua. Las lenguas de España cubiertas son
 // castellano (es, por defecto), catalán (ca, que también cubre el
 // valenciano), gallego (gl) y euskara (eu); el inglés (en) acompaña.
@@ -136,33 +113,6 @@ const I18N = {
     tooltip_total: "Total:",
     chart_aria: "Gráfica de coste por hora",
     consumption_note: "Coste estimado con un consumo medio de {kw} kW.",
-    gear_label: "Configuración de la integración",
-    opt_title: "Opciones de PVPC",
-    opt_loading: "Cargando opciones…",
-    opt_save: "Guardar",
-    opt_cancel: "Cancelar",
-    opt_saving: "Guardando…",
-    opt_done: "Opciones guardadas.",
-    opt_forbidden:
-      "Hace falta ser administrador de Home Assistant para cambiar las opciones de la integración.",
-    opt_error: "No se pudo abrir el flujo de opciones.",
-    opt_toll_p1: "Peaje P1 punta (€/kWh)",
-    opt_toll_p2: "Peaje P2 llano (€/kWh)",
-    opt_toll_p3: "Peaje P3 valle (€/kWh)",
-    opt_tax_rate: "Impuesto electricidad (%)",
-    opt_vat_rate: "IVA (%)",
-    opt_fixed_daily: "Cargos fijos (€/día)",
-    opt_consumption_kw: "Consumo medio (kW)",
-    opt_update_interval: "Intervalo de actualización (min)",
-    opt_company: "Comercializadora",
-    opt_company_average: "Promedio (media de la tabla)",
-    opt_company_custom: "Personalizado",
-    opt_company_hint:
-      "Al elegir una compañía se rellenan y bloquean los valores; «Personalizado» los libera.",
-    grp_regulada: "Costes regulados (peajes de acceso y cargos)",
-    grp_impuestos: "Impuestos",
-    grp_fijos: "Término fijo y cargos",
-    grp_estimacion: "Estimación y refresco",
     config_error: "pvpc-card: se requiere un objeto de configuración",
   },
   en: {
@@ -192,33 +142,6 @@ const I18N = {
     tooltip_total: "Total:",
     chart_aria: "Hourly cost chart",
     consumption_note: "Estimated cost with an average consumption of {kw} kW.",
-    gear_label: "Integration configuration",
-    opt_title: "PVPC options",
-    opt_loading: "Loading options…",
-    opt_save: "Save",
-    opt_cancel: "Cancel",
-    opt_saving: "Saving…",
-    opt_done: "Options saved.",
-    opt_forbidden:
-      "You need to be a Home Assistant admin to change the integration options.",
-    opt_error: "Could not open the options flow.",
-    opt_toll_p1: "P1 peak toll (€/kWh)",
-    opt_toll_p2: "P2 flat toll (€/kWh)",
-    opt_toll_p3: "P3 valley toll (€/kWh)",
-    opt_tax_rate: "Electricity tax (%)",
-    opt_vat_rate: "VAT (%)",
-    opt_fixed_daily: "Fixed charges (€/day)",
-    opt_consumption_kw: "Average consumption (kW)",
-    opt_update_interval: "Update interval (min)",
-    opt_company: "Supplier",
-    opt_company_average: "Average (mean of the table)",
-    opt_company_custom: "Custom",
-    opt_company_hint:
-      "Choosing a company fills and locks the values; «Custom» unlocks them.",
-    grp_regulada: "Regulated costs (access tolls and charges)",
-    grp_impuestos: "Taxes",
-    grp_fijos: "Fixed term and charges",
-    grp_estimacion: "Estimation and refresh",
     config_error: "pvpc-card: a configuration object is required",
   },
   ca: {
@@ -248,33 +171,6 @@ const I18N = {
     tooltip_total: "Total:",
     chart_aria: "Gràfic de cost per hora",
     consumption_note: "Cost estimat amb un consum mitjà de {kw} kW.",
-    gear_label: "Configuració de la integració",
-    opt_title: "Opcions de PVPC",
-    opt_loading: "Carregant opcions…",
-    opt_save: "Desa",
-    opt_cancel: "Cancel·la",
-    opt_saving: "Desant…",
-    opt_done: "Opcions desades.",
-    opt_forbidden:
-      "Cal ser administrador de Home Assistant per canviar les opcions de la integració.",
-    opt_error: "No s'ha pogut obrir el flux d'opcions.",
-    opt_toll_p1: "Peatge P1 punta (€/kWh)",
-    opt_toll_p2: "Peatge P2 plana (€/kWh)",
-    opt_toll_p3: "Peatge P3 vall (€/kWh)",
-    opt_tax_rate: "Impost electricitat (%)",
-    opt_vat_rate: "IVA (%)",
-    opt_fixed_daily: "Càrrecs fixos (€/dia)",
-    opt_consumption_kw: "Consum mitjà (kW)",
-    opt_update_interval: "Interval d'actualització (min)",
-    opt_company: "Comercialitzadora",
-    opt_company_average: "Promig (mitjana de la taula)",
-    opt_company_custom: "Personalitzat",
-    opt_company_hint:
-      "En triar una companyia els valors s'omplen i es bloquegen; «Personalitzat» els allibera.",
-    grp_regulada: "Costos regulats (peatges d'accés i càrrecs)",
-    grp_impuestos: "Impostos",
-    grp_fijos: "Termes fix i càrrecs",
-    grp_estimacion: "Estimació i refresc",
     config_error: "pvpc-card: cal un objecte de configuració",
   },
   gl: {
@@ -304,33 +200,6 @@ const I18N = {
     tooltip_total: "Total:",
     chart_aria: "Gráfica de custo por hora",
     consumption_note: "Custo estimado cun consumo medio de {kw} kW.",
-    gear_label: "Configuración da integración",
-    opt_title: "Opcións de PVPC",
-    opt_loading: "Cargando opcións…",
-    opt_save: "Gardar",
-    opt_cancel: "Cancelar",
-    opt_saving: "Gardando…",
-    opt_done: "Opcións gardadas.",
-    opt_forbidden:
-      "Fai falta ser administrador de Home Assistant para cambiar as opcións da integración.",
-    opt_error: "Non se puido abrir o fluxo de opcións.",
-    opt_toll_p1: "Peaxe P1 punta (€/kWh)",
-    opt_toll_p2: "Peaxe P2 llano (€/kWh)",
-    opt_toll_p3: "Peaxe P3 val (€/kWh)",
-    opt_tax_rate: "Imposto electricidade (%)",
-    opt_vat_rate: "IVA (%)",
-    opt_fixed_daily: "Custos fixos (€/día)",
-    opt_consumption_kw: "Consumo medio (kW)",
-    opt_update_interval: "Intervalo de actualización (min)",
-    opt_company: "Comercializadora",
-    opt_company_average: "Promedio (media da táboa)",
-    opt_company_custom: "Personalizado",
-    opt_company_hint:
-      "Ao escoller unha compañía os valores énchense e bloquéanse; «Personalizado» liberaralos.",
-    grp_regulada: "Costes regulados (peaxes de acceso e custos)",
-    grp_impuestos: "Impostos",
-    grp_fijos: "Termo fixo e custos",
-    grp_estimacion: "Estimación e refresco",
     config_error: "pvpc-card: precísase un obxecto de configuración",
   },
   eu: {
@@ -360,33 +229,6 @@ const I18N = {
     tooltip_total: "Guztira:",
     chart_aria: "Orduko kostuaren grafikoa",
     consumption_note: "Kostu estimatua {kw} kW batez besteko kontsumoarekin.",
-    gear_label: "Integrazioaren konfigurazioa",
-    opt_title: "PVPC aukerak",
-    opt_loading: "Aukerak kargatzen…",
-    opt_save: "Gorde",
-    opt_cancel: "Utzi",
-    opt_saving: "Gordetzen…",
-    opt_done: "Aukerak gordeta.",
-    opt_forbidden:
-      "Home Assistant administratzailea izan behar da integrazioaren aukerak aldatzeko.",
-    opt_error: "Ezin izan da aukeren fluxua ireki.",
-    opt_toll_p1: "P1 puntako peajea (€/kWh)",
-    opt_toll_p2: "P2 llanoko peajea (€/kWh)",
-    opt_toll_p3: "P3 valleko peajea (€/kWh)",
-    opt_tax_rate: "Electricitatearen zerga (%)",
-    opt_vat_rate: "Zerga gehitua (%)",
-    opt_fixed_daily: "Kostu finkoak (€/egun)",
-    opt_consumption_kw: "Batez besteko kontsumoa (kW)",
-    opt_update_interval: "Freskatze-tartea (min)",
-    opt_company: "Hornitzailea",
-    opt_company_average: "Batez bestekoa (taularrena)",
-    opt_company_custom: "Pertsonalizatua",
-    opt_company_hint:
-      "Konpainia bat aukeratzean balioak beteta eta blokeatuta geratzen dira; «Pertsonalizatua»-k askatzen ditu.",
-    grp_regulada: "Kostu arautuak (sarbide-peajeak eta karguak)",
-    grp_impuestos: "Zergak",
-    grp_fijos: "Geldo finkoa eta karguak",
-    grp_estimacion: "Estimazioa eta freskatzea",
     config_error: "pvpc-card: konfigurazio-objektu bat behar da",
   },
 };
@@ -433,16 +275,10 @@ class PvpcCard extends HTMLElement {
     this._config = null;
     this._hass = null;
     this._selected = "today";
-    this._opt = null;
     this._shadow = this.attachShadow({ mode: "open" });
-    // Estructura estable: el cuerpo y el diálogo se repintan por separado.
-    // Si el diálogo viviera dentro del HTML que se reescribe en cada
-    // refresco de hass, cada input perdería el foco al momento.
     this._shadow.innerHTML =
-      `<style>${STYLES}</style>` +
-      `<div class="card-main"></div><div class="dialog-host"></div>`;
+      `<style>${STYLES}</style>` + `<div class="card-main"></div>`;
     this._main = this._shadow.querySelector(".card-main");
-    this._dlgHost = this._shadow.querySelector(".dialog-host");
   }
 
   setConfig(config) {
@@ -652,302 +488,12 @@ class PvpcCard extends HTMLElement {
     return hours.findIndex((row) => row.hour === key);
   }
 
-  // ---- flujo de opciones de la integración -------------------------------
-
-  async _openOptions() {
-    if (!this._hass || this._opt) return;
-    this._opt = { phase: "loading" };
-    this._render();
-    try {
-      const entries = await this._hass.callWS({
-        type: "config_entries/get",
-        domain: "pvpc",
-      });
-      const list = Array.isArray(entries) ? entries : [];
-      if (!list.length) throw new Error("no pvpc entry");
-      const entry = list[0];
-      const step = await this._hass.callApi(
-        "POST",
-        "config/config_entries/options/flow",
-        { handler: entry.entry_id }
-      );
-      const schema = (step && step.data_schema) || [];
-      // Claves que el backend declara en este paso: al guardar, solo se
-      // envían estas. Así la tarjeta funciona también contra una
-      // integración aún no actualizada y con flujos de varios pasos.
-      const schemaKeys = this._schemaKeysOf(step);
-      const values = {};
-      OPTION_FIELDS.forEach((field) => {
-        values[field.key] = this._schemaDefault(schema, field.key);
-      });
-      // Relleno con las opciones guardadas (útil con «Personalizado»):
-      const saved = (entry && entry.options) || {};
-      OPTION_FIELDS.forEach((field) => {
-        const val = saved[field.key];
-        if (val !== undefined && val !== null && values[field.key] === "") {
-          values[field.key] = String(val);
-        }
-      });
-      // Compañía activa (atributo del sensor) y valores de la mini-db:
-      // al abrir, si hay compañía elegida, los campos ya llegan rellenos
-      // y bloqueados.
-      const attrs = this._state()?.attributes || {};
-      values.company =
-        this._schemaDefault(schema, "company") ||
-        attrs.company ||
-        (COMPANIES_DB.companies[0] && COMPANIES_DB.companies[0].id) ||
-        "custom";
-      const resolved = this._companyValues(values.company);
-      if (resolved) {
-        Object.keys(resolved).forEach((key) => {
-          values[key] = String(resolved[key]);
-        });
-      }
-      this._opt = {
-        phase: "form",
-        flowId: step && step.flow_id,
-        step,
-        values,
-        formErrors: null,
-        schemaKeys,
-      };
-    } catch (err) {
-      this._opt = { phase: "error", error: this._mapApiError(err) };
-    }
-    this._render();
-  }
-
-  _schemaDefault(schema, key) {
-    if (Array.isArray(schema)) {
-      const hit = schema.find((entry) => entry && entry.name === key);
-      if (hit && hit.default !== undefined) return String(hit.default);
-      return "";
-    }
-    if (schema && typeof schema === "object") {
-      const hit = schema[key];
-      if (hit && typeof hit === "object" && hit.default !== undefined) {
-        return String(hit.default);
-      }
-    }
-    return "";
-  }
-
-  /** Valores de la mini-db para una compañía, el promedio, o null (custom). */
-  _companyValues(companyId) {
-    if (companyId === "custom") return null;
-    const list = (COMPANIES_DB && COMPANIES_DB.companies) || [];
-    if (!list.length) return null;
-    const pool =
-      companyId === "average"
-        ? list
-        : list.filter((c) => c.id === companyId);
-    if (!pool.length) return null;
-    const out = {};
-    COMPANY_KEYS.forEach((key) => {
-      const values = pool.map((c) => c[key]).filter((v) => typeof v === "number");
-      if (values.length) {
-        out[key] = values.reduce((a, b) => a + b, 0) / values.length;
-      }
-    });
-    return out;
-  }
-
-  /** Al cambiar el desplegable: rellena y bloquea, o libera, los campos. */
-  _applyCompany(companyId) {
-    const opt = this._opt;
-    if (!opt || !opt.values) return;
-    opt.values.company = companyId;
-    const resolved = this._companyValues(companyId);
-    const scope = this._dlgHost || this._shadow;
-    scope.querySelectorAll("input[data-opt-key]").forEach((input) => {
-      const key = input.getAttribute("data-opt-key");
-      if (resolved && key in resolved) {
-        input.value = String(resolved[key]);
-        input.disabled = true;
-        opt.values[key] = String(resolved[key]);
-      } else {
-        input.disabled = false;
-      }
-    });
-  }
-
-  _mapApiError(err) {
-    const code = err && (err.code || (err.data && err.data.code));
-    const message = (err && (err.message || err.data?.message)) || "";
-    if (code === "unauthorized" || code === "forbidden" || /40[13]/.test(String(message))) {
-      return this._t("opt_forbidden");
-    }
-    const detail = message ? ` (${escapeHtml(message)})` : "";
-    return `${this._t("opt_error")}${detail}`;
-  }
-
-  async _submitOptions() {
-    const opt = this._opt;
-    if (!opt || opt.phase !== "form") return;
-    opt.phase = "saving";
-    this._render();
-    try {
-      // El flujo nativo puede tener varios pasos (compañía -> valores);
-      // se avanza automáticamente mientras no haya errores de formulario.
-      for (let i = 0; i < 3; i++) {
-        const payload = {};
-        (opt.schemaKeys || Object.keys(opt.values)).forEach((key) => {
-          if (key in opt.values) payload[key] = opt.values[key];
-        });
-        const step = await this._hass.callApi(
-          "POST",
-          `config/config_entries/options/flow/${opt.flowId}`,
-          payload
-        );
-        if (step && step.type === "form" && !(step.errors || []).length) {
-          opt.step = step;
-          opt.formErrors = null;
-          opt.schemaKeys = this._schemaKeysOf(step);
-          continue;
-        }
-        if (step && step.type === "form") {
-          opt.step = step;
-          opt.formErrors = step.errors || null;
-        } else {
-          opt.phase = "done";
-          opt.flowId = null;
-        }
-        break;
-      }
-    } catch (err) {
-      opt.phase = "error";
-      opt.error = this._mapApiError(err);
-    }
-    this._render();
-  }
-
-  /** Nombres de campo que declara un paso (o null si el backend no los envía). */
-  _schemaKeysOf(step) {
-    const schema = step && step.data_schema;
-    if (Array.isArray(schema)) {
-      return schema.filter((item) => item && item.name).map((item) => item.name);
-    }
-    if (schema && typeof schema === "object") return Object.keys(schema);
-    return null;
-  }
-
-  async _closeOptions() {
-    const opt = this._opt;
-    this._opt = null;
-    if (opt && opt.flowId) {
-      try {
-        await this._hass.callApi(
-          "DELETE",
-          `config/config_entries/options/flow/${opt.flowId}`
-        );
-      } catch (err) {
-        // El flujo ya puede haber caducado: cerrar no debe fallar en silencio visible.
-      }
-    }
-    this._render();
-  }
-
-  _optDialogHtml() {
-    const opt = this._opt;
-    let body = "";
-    if (opt.phase === "loading" || opt.phase === "saving") {
-      body = `<div class="dialog-msg">${this._t(opt.phase === "loading" ? "opt_loading" : "opt_saving")}</div>`;
-    } else if (opt.phase === "done") {
-      body = `<div class="dialog-msg good">${this._t("opt_done")}</div>`;
-    } else if (opt.phase === "error") {
-      body = `<div class="dialog-msg bad">${opt.error}</div>`;
-    } else {
-      const errors = opt.formErrors || {};
-      const company = opt.values.company || "custom";
-      const locked = company !== "custom";
-      const companyOptions =
-        ((COMPANIES_DB && COMPANIES_DB.companies) || [])
-          .map(
-            (c) =>
-              `<option value="${escapeHtml(c.id)}"${
-                company === c.id ? " selected" : ""
-              }>${escapeHtml(c.name)}</option>`
-          )
-          .join("") +
-        `<option value="average"${company === "average" ? " selected" : ""}>${escapeHtml(
-          this._t("opt_company_average")
-        )}</option>` +
-        `<option value="custom"${company === "custom" ? " selected" : ""}>${escapeHtml(
-          this._t("opt_company_custom")
-        )}</option>`;
-      body = `
-        <label class="field">
-          <span>${this._t("opt_company")}</span>
-          <select data-opt-key="company">${companyOptions}</select>
-          <span class="hint">${escapeHtml(this._t("opt_company_hint"))}</span>
-        </label>`;
-      OPTION_GROUPS.forEach((group) => {
-        body += `<div class="opt-group">${escapeHtml(this._t(group.key))}</div>`;
-        body += OPTION_FIELDS.filter((field) => group.fields.includes(field.key))
-          .map(
-            (field) => `
-          <label class="field">
-            <span>${this._t(`opt_${field.key}`)}</span>
-            <input type="number" step="${field.step}" data-opt-key="${field.key}"${
-              locked && COMPANY_KEYS.includes(field.key) ? " disabled" : ""
-            } value="${escapeHtml(
-              opt.values[field.key] != null ? opt.values[field.key] : ""
-            )}">
-          </label>`
-          )
-          .join("");
-      });
-      const errorList = Object.values(errors);
-      if (errorList.length) {
-        body += `<div class="dialog-msg bad">${escapeHtml(errorList.join(" · "))}</div>`;
-      }
-    }
-    const save =
-      opt.phase === "form"
-        ? `<button class="btn primary" data-opt-save>${this._t("opt_save")}</button>`
-        : "";
-    return `
-      <div class="overlay">
-        <div class="dialog" role="dialog" aria-label="${escapeHtml(this._t("opt_title"))}">
-          <div class="dialog-head"><span>${escapeHtml(this._t("opt_title"))}</span></div>
-          <div class="dialog-body">${body}</div>
-          <div class="dialog-foot">
-            <button class="btn" data-opt-cancel>${this._t("opt_cancel")}</button>
-            ${save}
-          </div>
-        </div>
-      </div>`;
-  }
-
   // ---- render ------------------------------------------------------------
 
   _render() {
     if (!this._main || !this._config) return;
     this._main.innerHTML = this._buildHtml();
     this._bind();
-    this._renderDialog();
-  }
-
-  /** Repinta solo el diálogo; el cuerpo de la tarjeta no se toca. */
-  _renderDialog() {
-    if (!this._dlgHost) return;
-    // Firma del estado del diálogo: si no cambia, no se reescribe el DOM.
-    // Sin esta guarda, cada refresco de hass (cualquier entidad del hogar)
-    // reconstruía el diálogo y robaba el foco de los inputs en marcha.
-    const sig = this._opt
-      ? JSON.stringify([
-          this._opt.phase,
-          this._opt.flowId,
-          this._opt.step && this._opt.step.step_id,
-          this._opt.formErrors,
-          this._opt.error,
-          this._opt.values && this._opt.values.company,
-        ])
-      : "";
-    if (sig === this._dlgSig) return;
-    this._dlgSig = sig;
-    this._dlgHost.innerHTML = this._opt ? this._optDialogHtml() : "";
-    this._bindDialog();
   }
 
   _bind() {
@@ -958,34 +504,6 @@ class PvpcCard extends HTMLElement {
         this._render();
       });
     });
-    const gear = this._shadow.querySelector("button.gear");
-    if (gear) {
-      gear.addEventListener("click", () => this._openOptions());
-    }
-  }
-
-  _bindDialog() {
-    const scope = this._dlgHost || this._shadow;
-    const select = scope.querySelector("select[data-opt-key]");
-    if (select) {
-      select.addEventListener("change", () => this._applyCompany(select.value));
-    }
-    const inputs = scope.querySelectorAll("input[data-opt-key]");
-    inputs.forEach((input) => {
-      input.addEventListener("input", () => {
-        if (this._opt && this._opt.values) {
-          this._opt.values[input.getAttribute("data-opt-key")] = input.value;
-        }
-      });
-    });
-    const save = scope.querySelector("button[data-opt-save]");
-    if (save) {
-      save.addEventListener("click", () => this._submitOptions());
-    }
-    const cancel = scope.querySelector("button[data-opt-cancel]");
-    if (cancel) {
-      cancel.addEventListener("click", () => this._closeOptions());
-    }
   }
 
   _errorHtml(message) {
@@ -1050,8 +568,8 @@ class PvpcCard extends HTMLElement {
       nowChip = `
         <div class="now">
           <span class="now-badge" title="${escapeHtml(meta.label)}">
-            <span class="dot" style="background:${meta.color}"></span>
             <svg class="now-arrow" viewBox="0 0 9 7" aria-hidden="true"><path d="M4.5 7 L0 0 H9 Z" fill="var(--primary-color, #03a9f4)"/></svg>
+            <span class="dot" style="background:${meta.color}"></span>
           </span>
           <div>
             <div class="now-value">${fmtNum(this._barValue(nowRow), 3, locale)} ${unit}</div>
@@ -1103,17 +621,9 @@ class PvpcCard extends HTMLElement {
           )}</div>`
         : "";
 
-    const gear = `
-      <button class="gear" title="${escapeHtml(this._t("gear_label"))}" aria-label="${escapeHtml(
-        this._t("gear_label")
-      )}">
-        <ha-icon icon="mdi:cog"></ha-icon>
-      </button>`;
-
     return `
       <ha-card>
         <div class="wrap">
-          ${gear}
           <div class="head">
             <div class="head-left">
               <div class="title">
@@ -1273,12 +783,12 @@ class PvpcCard extends HTMLElement {
           <div class="stat-value">${fmtNum(average, 3, locale)} ${unit}</div>
         </div>
         <div class="stat">
-          <div class="stat-label">${this._t("cheapest")}</div>
-          <div class="stat-value good"><span class="stat-hours">${hourRange(cheapest.row.hour)}</span><span class="stat-price">${fmtNum(cheapest.value, 3, locale)} ${unit}</span></div>
+          <div class="stat-label">${this._t("cheapest")} <span class="stat-range">(${hourRange(cheapest.row.hour)})</span></div>
+          <div class="stat-value good">${fmtNum(cheapest.value, 3, locale)} ${unit}</div>
         </div>
         <div class="stat">
-          <div class="stat-label">${this._t("priciest")}</div>
-          <div class="stat-value bad"><span class="stat-hours">${hourRange(mostExpensive.row.hour)}</span><span class="stat-price">${fmtNum(mostExpensive.value, 3, locale)} ${unit}</span></div>
+          <div class="stat-label">${this._t("priciest")} <span class="stat-range">(${hourRange(mostExpensive.row.hour)})</span></div>
+          <div class="stat-value bad">${fmtNum(mostExpensive.value, 3, locale)} ${unit}</div>
         </div>
       </div>`;
   }
@@ -1287,7 +797,7 @@ class PvpcCard extends HTMLElement {
 const STYLES = `
   :host { display: block; }
   .wrap { padding: 16px 16px 12px; box-sizing: border-box; color: var(--primary-text-color, #000); position: relative; }
-  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-right: 30px; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
   .title { display: flex; align-items: center; gap: 8px; font-size: 1.25em; font-weight: 500; }
   .title ha-icon { --mdc-icon-size: 24px; color: var(--primary-color, #03a9f4); }
   .subtitle { margin-top: 2px; font-size: 0.8em; color: var(--secondary-text-color, #777); }
@@ -1295,22 +805,18 @@ const STYLES = `
   .now-value { font-size: 1.05em; font-weight: 600; white-space: nowrap; }
   .now-label { font-size: 0.72em; color: var(--secondary-text-color, #777); }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
-  /* Caja redondeada del chip «ahora»: punto del periodo + flecha de la
-     hora actual de la gráfica, sobre el azul tenue de la columna now. */
+  /* Caja redondeada del chip «ahora»: flecha y punto del periodo
+     apilados en columna, sin solaparse, sobre el azul tenue de la
+     columna now. El ancho se acerca al de las barras de la gráfica. */
   .now-badge {
-    position: relative; flex: 0 0 auto; width: 26px; height: 26px;
-    border-radius: 9px; display: inline-flex; align-items: center; justify-content: center;
+    flex: 0 0 auto; width: 16px; height: 38px;
+    border-radius: 8px; display: inline-flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 3px;
     background: var(--primary-color, #03a9f4);
     background: color-mix(in srgb, var(--primary-color, #03a9f4) 25%, transparent);
   }
-  .now-arrow { position: absolute; width: 9px; height: 7px; }
-  .gear {
-    position: absolute; top: 10px; right: 10px; z-index: 2;
-    background: none; border: none; padding: 4px; border-radius: 6px;
-    color: var(--secondary-text-color, #777); cursor: pointer;
-  }
-  .gear:hover { color: var(--primary-color, #03a9f4); }
-  .gear ha-icon { --mdc-icon-size: 20px; }
+  .now-badge .dot { width: 9px; height: 9px; }
+  .now-arrow { width: 8px; height: 6px; }
   .chips { display: flex; gap: 6px; margin: 12px 0 10px; flex-wrap: wrap; }
   .chip {
     border: 1px solid var(--divider-color, rgba(0,0,0,0.12));
@@ -1346,58 +852,10 @@ const STYLES = `
     border-top: 1px solid var(--divider-color, rgba(0,0,0,0.12));
   }
   .stat-label { font-size: 0.72em; color: var(--secondary-text-color, #777); }
+  .stat-range { font-weight: 500; }
   .stat-value { font-size: 0.95em; font-weight: 600; margin-top: 2px; }
-  .stat-hours { display: block; font-size: 0.82em; font-weight: 500; color: var(--secondary-text-color, #777); }
-  .stat-price { display: block; }
   .stat-value.good { color: var(--success-color, #43a047); }
   .stat-value.bad { color: var(--error-color, #e53935); }
-  .overlay {
-    position: fixed; inset: 0; z-index: 99;
-    background: rgba(0, 0, 0, 0.45);
-    display: flex; align-items: center; justify-content: center;
-  }
-  .dialog {
-    background: var(--card-background-color, #fff);
-    color: var(--primary-text-color, #000);
-    border-radius: 12px; padding: 16px;
-    width: min(420px, 92vw); max-height: 80vh; overflow: auto;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-    box-sizing: border-box;
-  }
-  .dialog-head { font-weight: 600; margin-bottom: 10px; }
-  .dialog-body { display: flex; flex-direction: column; gap: 10px; }
-  .dialog-msg { font-size: 0.9em; color: var(--secondary-text-color, #777); }
-  .dialog-msg.good { color: var(--success-color, #43a047); }
-  .dialog-msg.bad { color: var(--error-color, #e53935); }
-  .field { display: flex; flex-direction: column; gap: 4px; font-size: 0.85em; }
-  .field input, .field select {
-    padding: 6px 8px; border-radius: 8px;
-    border: 1px solid var(--divider-color, rgba(0,0,0,0.12));
-    background: var(--secondary-background-color, #f5f5f5);
-    color: inherit; font-family: inherit;
-  }
-  .field input:disabled { opacity: 0.55; cursor: not-allowed; }
-  .field .hint { font-size: 0.85em; color: var(--secondary-text-color, #777); }
-  .opt-group {
-    margin: 10px 0 2px; font-size: 0.72em; font-weight: 600;
-    letter-spacing: 0.4px; text-transform: uppercase;
-    color: var(--secondary-text-color, #777);
-    border-top: 1px solid var(--divider-color, rgba(0,0,0,0.12));
-    padding-top: 8px;
-  }
-  .opt-group:first-of-type { border-top: none; padding-top: 0; margin-top: 4px; }
-  .dialog-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
-  .btn {
-    border-radius: 8px; padding: 6px 14px; cursor: pointer;
-    font-family: inherit; font-size: 0.85em;
-    border: 1px solid var(--divider-color, rgba(0,0,0,0.12));
-    background: transparent; color: inherit;
-  }
-  .btn.primary {
-    background: var(--primary-color, #03a9f4);
-    border-color: var(--primary-color, #03a9f4);
-    color: var(--text-primary-color, #fff);
-  }
   @media (max-width: 420px) {
     .head { flex-direction: column; }
     .now { text-align: left; }

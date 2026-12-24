@@ -23,10 +23,11 @@ total por hora.
   electricidad, IVA, cargos fijos y consumo medio, todos editables desde la
   UI. Valores por defecto validados contra facturas españolas reales de
   2026.
-- **Mini-db de comercializadoras**: en las opciones se elige la compañía
-  (de momento, Gas & Power, S.A.) y sus valores se rellenan y bloquean.
-  «Personalizado» libera los campos y «Promedio» usa la media de la tabla
-  de referencia (`custom_components/pvpc/companies.json`).
+- **Mini-db de comercializadoras**: en las opciones de la integración se
+  elige la compañía (de momento, Gas & Power, S.A.) y sus valores se
+  rellenan y bloquean. «Personalizado» libera los campos y «Promedio» usa
+  la media de la tabla de referencia
+  (`custom_components/pvpc/companies.json`).
 - **Categorías de la CNMC**: las opciones se agrupan según las categorías
   oficiales de la factura de la luz (costes regulados, impuestos, término
   fijo y cargos, estimación y refresco).
@@ -37,10 +38,12 @@ total por hora.
   más barata, hora más cara), tooltip por barra y tema de HA (variables
   CSS oficiales). **Configurable desde la UI** con el editor visual
   estándar de Lovelace. Sin dependencias externas.
-- **Configuración desde la tarjeta**: el engranaje de la esquina superior
-  derecha abre el flujo de opciones de la integración (API oficial de
-  options flow de Home Assistant) en un diálogo propio, sin salir del
-  dashboard. Requiere ser administrador.
+- **Configuración en un solo sitio**: los valores de coste (compañía,
+  peajes, impuestos, consumo…) se editan en las **Opciones de la
+  integración** (Ajustes → Dispositivos y servicios → PVPC → Opciones).
+  La tarjeta, en cambio, se configura con el editor visual estándar de
+  Lovelace. Al guardar las opciones, la entidad se recarga sin reiniciar
+  Home Assistant.
 - **Hora actual marcada**: una columna azul tenue (25 % de opacidad) desde
   la base de la gráfica hasta encima de la flecha señala la hora en curso.
 - **Multilingüe**: la tarjeta y la integración se muestran en castellano,
@@ -95,11 +98,9 @@ apunta el recurso a `/local/pvpc-card.js`.
 
 La tarjeta incluye **editor visual**: en el dashboard, ⋮ sobre la tarjeta →
 *Editar* y configura todo desde la UI (entidad, título, modo, consumo,
-días y estadísticas). El engranaje de la esquina superior derecha, en
-cambio, abre las **opciones de la integración** (comercializadora, peajes,
-impuestos, consumo…) sin salir del dashboard; necesita permisos de
-administrador. Al elegir una compañía de la mini-db, los valores se
-rellenan y bloquean; «Personalizado» los libera.
+días y estadísticas). La configuración de coste (comercializadora, peajes,
+impuestos…) vive solo en las **Opciones de la integración**; al guardar,
+la entidad se recarga sin reiniciar Home Assistant.
 El YAML sigue siendo válido y equivalente:
 
 ```yaml
@@ -119,8 +120,6 @@ show_stats: true            # media, más barata y más cara
   multiplica por `consumption_kw` si se define en la tarjeta.
 
 ## Configuración de la integración (Opciones)
-
-![Opciones de la integración: peajes por periodo, impuesto de la electricidad, IVA, cargos fijos, consumo medio e intervalo de actualización](images/pvpc-config.png)
 
 | Clave | Defecto | Descripción |
 |---|---|---|
