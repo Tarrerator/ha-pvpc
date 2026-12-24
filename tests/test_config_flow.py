@@ -64,8 +64,13 @@ class _OptionsFlow:
     def __init__(self):
         self.config_entry = None
 
-    def async_show_form(self, step_id, data_schema=None, errors=None):
-        captured["form"] = {"step_id": step_id, "schema": data_schema, "errors": errors or {}}
+    def async_show_form(self, step_id, data_schema=None, errors=None, description=None):
+        captured["form"] = {
+            "step_id": step_id,
+            "schema": data_schema,
+            "errors": errors or {},
+            "description": description,
+        }
         return {"type": "form", "step_id": step_id}
 
     def async_create_entry(self, title="", data=None):
@@ -146,7 +151,7 @@ const = _load("const")
 _load("companies")
 config_flow = _load("config_flow")
 
-# ---- options flow: el formulario se construye ------------------------------
+# ---- options flow: dos pasos (compañía -> valores) -------------------------
 
 flow = config_flow.PvpcOptionsFlow()
 
@@ -159,58 +164,76 @@ class _Entry:
 flow.config_entry = _Entry()
 import asyncio
 
-asyncio.run(flow.async_step_init(None))
 
-form = captured.get("form")
-check("el options flow muestra el formulario", form is not None and form["step_id"] == "init")
-
-schema = form["schema"] if form else None
-keys = []
-if schema is not None:
-    # probatio.Schema: el esquema vive en .schema (dict) o es el dict mismo
+def schema_keys(form):
+    schema = form["schema"] if form else None
     inner = getattr(schema, "schema", schema)
     try:
-        keys = [str(k) for k in inner.keys()]
+        return [str(k) for k in inner.keys()]
     except AttributeError:
-        keys = []
-check("el esquema declara 9 claves", len(keys) == 9, str(keys))
-check("el esquema incluye company", any("company" in k for k in keys), str(keys))
+        return []
 
-# La compañía elegida resuelve sus valores en el submit.
+
+asyncio.run(flow.async_step_init(None))
+form = captured.get("form")
+check(
+    "el options flow muestra el paso 1",
+    form is not None and form["step_id"] == "init",
+)
+check("el paso 1 declara solo company", schema_keys(form) == ["company"], str(schema_keys(form)))
+
+# Con compañía: el paso 2 queda bloqueado (solo consumo e intervalo).
+captured.pop("form", None)
+asyncio.run(flow.async_step_init({"company": "gas_power"}))
+form = captured.get("form")
+check("la compañía lleva al paso 2", form is not None and form["step_id"] == "values")
+check(
+    "el paso bloqueado declara solo consumo e intervalo",
+    sorted(schema_keys(form)) == ["consumption_kw", "update_interval"],
+    str(schema_keys(form)),
+)
+check(
+    "el paso bloqueado muestra los valores como texto",
+    bool(form) and "Peaje P1" in (form.get("description") or ""),
+)
+
 captured.pop("entry", None)
 asyncio.run(
-    flow.async_step_init(
-        {
-            "company": "gas_power",
-            "toll_p1": 9.9,
-            "vat_rate": 0.0,
-            "consumption_kw": 0.9,
-        }
-    )
+    flow.async_step_values({"consumption_kw": 0.9, "update_interval": 30})
 )
 entry = captured.get("entry")
-check("el submit crea la entrada", entry is not None)
 data = entry["data"] if entry else {}
+check("el submit del paso 2 crea la entrada", entry is not None)
+check("la entrada guarda la compañía", data.get("company") == "gas_power", str(data))
 check(
-    "gas_power sobrescribe toll_p1",
+    "la compañía fija toll_p1",
     data.get("toll_p1") == 0.097553,
     str(data.get("toll_p1")),
 )
 check(
-    "gas_power sobrescribe vat_rate",
+    "la compañía fija vat_rate",
     data.get("vat_rate") == 21.0,
     str(data.get("vat_rate")),
 )
-check(
-    "el resto de claves se conserva",
-    data.get("consumption_kw") == 0.9,
-)
+check("se conserva el consumo del usuario", data.get("consumption_kw") == 0.9)
 
-# «Personalizado» deja los valores del usuario.
+# «Personalizado»: paso 2 con los ocho campos editables.
+captured.pop("form", None)
 captured.pop("entry", None)
+flow2 = config_flow.PvpcOptionsFlow()
+flow2.config_entry = _Entry()
+asyncio.run(flow2.async_step_init({"company": "custom"}))
+form = captured.get("form")
+check("custom también lleva al paso 2", form is not None and form["step_id"] == "values")
+check(
+    "el paso custom declara 8 campos editables",
+    len(schema_keys(form)) == 8,
+    str(schema_keys(form)),
+)
+check("el paso custom no lleva descripción de solo lectura", not (form.get("description") or ""))
 asyncio.run(
-    flow.async_step_init(
-        {"company": "custom", "toll_p1": 0.5, "vat_rate": 10.0, "fixed_daily": 0.1}
+    flow2.async_step_values(
+        {"toll_p1": 0.5, "vat_rate": 10.0, "fixed_daily": 0.1, "consumption_kw": 1.0}
     )
 )
 data = captured.get("entry", {}).get("data", {})
@@ -219,6 +242,7 @@ check(
     data.get("toll_p1") == 0.5 and data.get("vat_rate") == 10.0,
     str(data),
 )
+check("custom guarda la compañía", data.get("company") == "custom", str(data))
 
 print()
 if failures:

@@ -57,6 +57,21 @@
         },
         "description": "Cost model applied on top of the market price. Default values are validated against Spanish bills from 2026; adjust them to your bill.",
         "title": "PVPC options"
+      },
+      "values": {
+        "title": "Model values",
+        "description": "With a supplier chosen, the model values are read-only; with «Custom», they are editable.",
+        "data": {
+          "toll_p1": "P1 peak toll (€/kWh)",
+          "toll_p2": "P2 off-peak toll (€/kWh)",
+          "toll_p3": "P3 valley toll (€/kWh)",
+          "tax_rate": "Electricity tax (%)",
+          "vat_rate": "VAT (%)",
+          "fixed_daily": "Fixed charges (€/day)",
+          "consumption_kw": "Average consumption (kW)",
+          "update_interval": "Update interval (min)"
+        },
+        "data_description": {}
       }
     }
   }

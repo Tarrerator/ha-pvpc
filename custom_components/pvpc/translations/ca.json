@@ -57,6 +57,21 @@
         },
         "description": "Model de cost aplicat al preu de mercat. Els valors per defecte estan validats contra factures espanyoles de 2026; ajusta'ls a la teva factura.",
         "title": "Opcions de PVPC"
+      },
+      "values": {
+        "title": "Valors del model",
+        "description": "Amb una companyia triada, els valors del model són de només lectura; amb «Personalitzat», són editables.",
+        "data": {
+          "toll_p1": "Peatge P1 punta (€/kWh)",
+          "toll_p2": "Peatge P2 plana (€/kWh)",
+          "toll_p3": "Peatge P3 vall (€/kWh)",
+          "tax_rate": "Impost electricitat (%)",
+          "vat_rate": "IVA (%)",
+          "fixed_daily": "Càrrecs fixos (€/dia)",
+          "consumption_kw": "Consum mitjà (kW)",
+          "update_interval": "Interval d'actualització (min)"
+        },
+        "data_description": {}
       }
     }
   }

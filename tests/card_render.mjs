@@ -114,11 +114,20 @@ card.hass = hass;
 let html = card._main.innerHTML;
 
 assert.ok(html.includes("<svg"), "debe generar un SVG");
-// 24 horas x (base + copa) + 1 columna de la hora actual = 49 rects.
+// 24 horas x (base + copa + rallas de la copa) + 1 columna de la hora
+// actual + 2 rects de los patrones + 2 rects del swatch cebra = 77 rects.
 assert.equal(
   (html.match(/<rect/g) || []).length,
-  49,
-  "debe dibujar 24 barras divididas en base y copa, más la columna de ahora"
+  77,
+  "debe dibujar 24 barras con base, copa y rallas, más la columna de ahora y los patrones"
+);
+assert.ok(
+  html.includes('patternTransform="rotate(45)"'),
+  "los cargos deben llevar el patrón cebra a 45º"
+);
+assert.ok(
+  html.includes('fill="url(#pvpc-zebra)"'),
+  "la copa debe rellenarse con el patrón cebra"
 );
 assert.ok(
   html.includes('class="gear"'),

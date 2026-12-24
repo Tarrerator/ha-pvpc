@@ -109,17 +109,65 @@ class PvpcConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class PvpcOptionsFlow(OptionsFlow):
-    """Opciones: modelo de coste, consumo medio y frecuencia."""
+    """Opciones: modelo de coste, consumo medio y frecuencia.
+
+    Dos pasos: primero el desplegable de compañía; después los valores.
+    Con compañía o promedio elegidos, el segundo paso muestra los valores
+    del modelo como texto de solo lectura (el formulario nativo de HA no
+    permite deshabilitar campos de forma reactiva); «Personalizado» los
+    deja editables.
+    """
+
+    VALUE_LABELS = {
+        CONF_TOLL_P1: "Peaje P1 (€/kWh)",
+        CONF_TOLL_P2: "Peaje P2 (€/kWh)",
+        CONF_TOLL_P3: "Peaje P3 (€/kWh)",
+        CONF_TAX_RATE: "Impuesto electricidad (%)",
+        CONF_VAT_RATE: "IVA (%)",
+        CONF_FIXED_DAILY: "Cargos fijos (€/día)",
+    }
+
+    def _current(self):
+        return {**self.config_entry.data, **self.config_entry.options}
+
+    def _default(self, key, fallback):
+        val = self._current().get(key, fallback)
+        return fallback if val in (None, "") else val
+
+    def _company_choices(self):
+        return [
+            {"value": cid, "label": cname} for cid, cname in company_options()
+        ] + [
+            {"value": COMPANY_AVERAGE, "label": "Promedio"},
+            {"value": COMPANY_CUSTOM, "label": "Personalizado"},
+        ]
 
     async def async_step_init(self, user_input=None):
+        """Paso 1: compañía. El resto de valores depende de ella."""
         if user_input is not None:
-            # Con compañía elegida (o promedio), los valores numéricos los
-            # fija la mini-db; «Personalizado» usa los del usuario tal cual.
-            company = str(user_input.get(CONF_COMPANY, DEFAULT_COMPANY))
-            user_input = apply_company(user_input, company)
-            return self.async_create_entry(title="", data=user_input)
+            self._company = str(user_input.get(CONF_COMPANY, DEFAULT_COMPANY))
+            return await self.async_step_values()
 
-        current = {**self.config_entry.data, **self.config_entry.options}
+        schema = probatio.Schema(
+            {
+                probatio.Optional(
+                    CONF_COMPANY,
+                    default=self._default(CONF_COMPANY, DEFAULT_COMPANY),
+                ): selector.SelectSelector(
+                    # mode="dropdown": con menos de 6 opciones el frontend
+                    # renderiza «list» (radios) salvo modo explícito.
+                    selector.SelectSelectorConfig(
+                        options=self._company_choices(), mode="dropdown"
+                    )
+                ),
+            }
+        )
+        return self.async_show_form(step_id="init", data_schema=schema)
+
+    async def async_step_values(self, user_input=None):
+        """Paso 2: valores del modelo, bloqueados salvo «Personalizado»."""
+        company = getattr(self, "_company", DEFAULT_COMPANY)
+        current = self._current()
 
         def default(key, fallback):
             val = current.get(key, fallback)
@@ -127,54 +175,82 @@ class PvpcOptionsFlow(OptionsFlow):
 
         pct = probatio.All(probatio.Coerce(float), probatio.Range(min=0, max=1))
         rate = probatio.All(probatio.Coerce(float), probatio.Range(min=0, max=100))
-
-        # Desplegable de compañías: la mini-db de la integración (mismas
-        # claves que companies.json) + «Promedio» + «Personalizado».
-        company_choices = [
-            {"value": cid, "label": cname} for cid, cname in company_options()
-        ] + [
-            {"value": COMPANY_AVERAGE, "label": "Promedio"},
-            {"value": COMPANY_CUSTOM, "label": "Personalizado"},
-        ]
-
-        schema = probatio.Schema(
-            {
-                probatio.Optional(
-                    CONF_COMPANY,
-                    default=default(CONF_COMPANY, DEFAULT_COMPANY),
-                ): selector.SelectSelector(
-                    selector.SelectSelectorConfig(options=company_choices)
-                ),
-                probatio.Optional(
-                    CONF_TOLL_P1, default=default(CONF_TOLL_P1, DEFAULT_TOLL_P1)
-                ): pct,
-                probatio.Optional(
-                    CONF_TOLL_P2, default=default(CONF_TOLL_P2, DEFAULT_TOLL_P2)
-                ): pct,
-                probatio.Optional(
-                    CONF_TOLL_P3, default=default(CONF_TOLL_P3, DEFAULT_TOLL_P3)
-                ): pct,
-                probatio.Optional(
-                    CONF_TAX_RATE, default=default(CONF_TAX_RATE, DEFAULT_TAX_RATE)
-                ): rate,
-                probatio.Optional(
-                    CONF_VAT_RATE, default=default(CONF_VAT_RATE, DEFAULT_VAT_RATE)
-                ): rate,
-                probatio.Optional(
-                    CONF_FIXED_DAILY,
-                    default=default(CONF_FIXED_DAILY, DEFAULT_FIXED_DAILY),
-                ): probatio.All(probatio.Coerce(float), probatio.Range(min=0)),
-                probatio.Optional(
-                    CONF_CONSUMPTION_KW,
-                    default=default(CONF_CONSUMPTION_KW, ""),
-                ): probatio.Any(
-                    probatio.All(probatio.Coerce(float), probatio.Range(min=0, max=100)),
-                    "",
-                ),
-                probatio.Optional(
-                    CONF_UPDATE_INTERVAL,
-                    default=default(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL),
-                ): probatio.All(probatio.Coerce(int), probatio.Range(min=5, max=1440)),
-            }
+        fixed = probatio.All(probatio.Coerce(float), probatio.Range(min=0))
+        consumption = probatio.Any(
+            probatio.All(probatio.Coerce(float), probatio.Range(min=0, max=100)),
+            "",
         )
-        return self.async_show_form(step_id="init", data_schema=schema)
+        interval = probatio.All(probatio.Coerce(int), probatio.Range(min=5, max=1440))
+
+        locked = company != COMPANY_CUSTOM
+        if locked:
+            values = apply_company({}, company)
+            lines = [
+                f"- **{label}**: {values[key]}"
+                for key, label in self.VALUE_LABELS.items()
+                if key in values
+            ]
+            description = (
+                "Valores fijados por la compañía elegida; solo se editan "
+                "el consumo y el intervalo:\n\n" + "\n".join(lines)
+            )
+            schema = probatio.Schema(
+                {
+                    probatio.Optional(
+                        CONF_CONSUMPTION_KW,
+                        default=default(CONF_CONSUMPTION_KW, ""),
+                    ): consumption,
+                    probatio.Optional(
+                        CONF_UPDATE_INTERVAL,
+                        default=default(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL),
+                    ): interval,
+                }
+            )
+        else:
+            description = None
+            schema = probatio.Schema(
+                {
+                    probatio.Optional(
+                        CONF_TOLL_P1, default=default(CONF_TOLL_P1, DEFAULT_TOLL_P1)
+                    ): pct,
+                    probatio.Optional(
+                        CONF_TOLL_P2, default=default(CONF_TOLL_P2, DEFAULT_TOLL_P2)
+                    ): pct,
+                    probatio.Optional(
+                        CONF_TOLL_P3, default=default(CONF_TOLL_P3, DEFAULT_TOLL_P3)
+                    ): pct,
+                    probatio.Optional(
+                        CONF_TAX_RATE, default=default(CONF_TAX_RATE, DEFAULT_TAX_RATE)
+                    ): rate,
+                    probatio.Optional(
+                        CONF_VAT_RATE, default=default(CONF_VAT_RATE, DEFAULT_VAT_RATE)
+                    ): rate,
+                    probatio.Optional(
+                        CONF_FIXED_DAILY,
+                        default=default(CONF_FIXED_DAILY, DEFAULT_FIXED_DAILY),
+                    ): fixed,
+                    probatio.Optional(
+                        CONF_CONSUMPTION_KW,
+                        default=default(CONF_CONSUMPTION_KW, ""),
+                    ): consumption,
+                    probatio.Optional(
+                        CONF_UPDATE_INTERVAL,
+                        default=default(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL),
+                    ): interval,
+                }
+            )
+
+        if user_input is not None:
+            data = {CONF_COMPANY: company}
+            if locked:
+                # Los seis valores los fija la compañía; del usuario solo
+                # llegan el consumo y el intervalo.
+                data.update(apply_company({}, company))
+                data.update(user_input)
+            else:
+                data.update(user_input)
+            return self.async_create_entry(title="", data=data)
+
+        return self.async_show_form(
+            step_id="values", data_schema=schema, description=description
+        )

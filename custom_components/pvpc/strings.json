@@ -57,6 +57,21 @@
         },
         "description": "Modelo de coste aplicado al precio de mercado. Los valores por defecto están validados contra facturas españolas de 2026; ajústalos a tu factura.",
         "title": "Opciones de PVPC"
+      },
+      "values": {
+        "title": "Valores del modelo",
+        "description": "Con una compañía elegida, los valores del modelo son de solo lectura; con «Personalizado», editables.",
+        "data": {
+          "toll_p1": "Peaje P1 punta (€/kWh)",
+          "toll_p2": "Peaje P2 llano (€/kWh)",
+          "toll_p3": "Peaje P3 valle (€/kWh)",
+          "tax_rate": "Impuesto electricidad (%)",
+          "vat_rate": "IVA (%)",
+          "fixed_daily": "Cargos fijos (€/día)",
+          "consumption_kw": "Consumo medio (kW)",
+          "update_interval": "Intervalo de actualización (min)"
+        },
+        "data_description": {}
       }
     }
   }

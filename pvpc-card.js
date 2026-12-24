@@ -24,7 +24,7 @@
  *   - Traducciones: castellano, inglés, catalán, gallego y euskara.
  */
 
-const PVPC_CARD_VERSION = "0.5.0";
+const PVPC_CARD_VERSION = "0.5.2";
 const DEFAULT_ENTITY = "sensor.pvpc_price";
 // El mercado diario cierra a las 20:00 y e·sios publica la tarifa del
 // día siguiente sobre las 20:15; la integración consulta una sola vez
@@ -664,17 +664,21 @@ class PvpcCard extends HTMLElement {
         { handler: entry.entry_id }
       );
       const schema = (step && step.data_schema) || [];
-      // Claves que el backend declara: al guardar, solo se envían estas
-      // (más «company» si el backend ya la conoce). Así la tarjeta
-      // funciona también contra una integración aún no actualizada.
-      opt.schemaKeys = Array.isArray(schema)
-        ? schema.filter((entry) => entry && entry.name).map((entry) => entry.name)
-        : schema && typeof schema === "object"
-        ? Object.keys(schema)
-        : null;
+      // Claves que el backend declara en este paso: al guardar, solo se
+      // envían estas. Así la tarjeta funciona también contra una
+      // integración aún no actualizada y con flujos de varios pasos.
+      const schemaKeys = this._schemaKeysOf(step);
       const values = {};
       OPTION_FIELDS.forEach((field) => {
         values[field.key] = this._schemaDefault(schema, field.key);
+      });
+      // Relleno con las opciones guardadas (útil con «Personalizado»):
+      const saved = (entry && entry.options) || {};
+      OPTION_FIELDS.forEach((field) => {
+        const val = saved[field.key];
+        if (val !== undefined && val !== null && values[field.key] === "") {
+          values[field.key] = String(val);
+        }
       });
       // Compañía activa (atributo del sensor) y valores de la mini-db:
       // al abrir, si hay compañía elegida, los campos ya llegan rellenos
@@ -697,6 +701,7 @@ class PvpcCard extends HTMLElement {
         step,
         values,
         formErrors: null,
+        schemaKeys,
       };
     } catch (err) {
       this._opt = { phase: "error", error: this._mapApiError(err) };
@@ -774,28 +779,48 @@ class PvpcCard extends HTMLElement {
     opt.phase = "saving";
     this._render();
     try {
-      const payload = { ...opt.values };
-      if (opt.schemaKeys && !opt.schemaKeys.includes("company")) {
-        delete payload.company;
-      }
-      const step = await this._hass.callApi(
-        "POST",
-        `config/config_entries/options/flow/${opt.flowId}`,
-        payload
-      );
-      if (step && step.type === "form") {
-        opt.step = step;
-        opt.formErrors = step.errors || null;
-        opt.phase = "form";
-      } else {
-        opt.phase = "done";
-        opt.flowId = null;
+      // El flujo nativo puede tener varios pasos (compañía -> valores);
+      // se avanza automáticamente mientras no haya errores de formulario.
+      for (let i = 0; i < 3; i++) {
+        const payload = {};
+        (opt.schemaKeys || Object.keys(opt.values)).forEach((key) => {
+          if (key in opt.values) payload[key] = opt.values[key];
+        });
+        const step = await this._hass.callApi(
+          "POST",
+          `config/config_entries/options/flow/${opt.flowId}`,
+          payload
+        );
+        if (step && step.type === "form" && !(step.errors || []).length) {
+          opt.step = step;
+          opt.formErrors = null;
+          opt.schemaKeys = this._schemaKeysOf(step);
+          continue;
+        }
+        if (step && step.type === "form") {
+          opt.step = step;
+          opt.formErrors = step.errors || null;
+        } else {
+          opt.phase = "done";
+          opt.flowId = null;
+        }
+        break;
       }
     } catch (err) {
       opt.phase = "error";
       opt.error = this._mapApiError(err);
     }
     this._render();
+  }
+
+  /** Nombres de campo que declara un paso (o null si el backend no los envía). */
+  _schemaKeysOf(step) {
+    const schema = step && step.data_schema;
+    if (Array.isArray(schema)) {
+      return schema.filter((item) => item && item.name).map((item) => item.name);
+    }
+    if (schema && typeof schema === "object") return Object.keys(schema);
+    return null;
   }
 
   async _closeOptions() {
@@ -1029,7 +1054,8 @@ class PvpcCard extends HTMLElement {
 
     const legend =
       `<span class="legend-item"><span class="bar-swatch"></span>${this._t("energy")}</span>` +
-      `<span class="legend-item"><span class="bar-swatch dim"></span>${this._t("charges")}</span>` +
+      // Misma textura cebra a 45º que las copas de la gráfica.
+      `<span class="legend-item"><svg class="bar-swatch-svg" viewBox="0 0 10 10" aria-hidden="true"><defs><pattern id="pvpc-zebra-lg" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="2.4" height="6" fill="var(--card-background-color, #fff)" opacity="0.5"/></pattern></defs><rect width="10" height="10" rx="2" fill="var(--secondary-text-color, #999)" opacity="0.75"/><rect width="10" height="10" rx="2" fill="url(#pvpc-zebra-lg)"/></svg>${this._t("charges")}</span>` +
       Object.entries(PERIOD_META)
         .map(([key]) => {
           const meta = this._periodMeta(key);
@@ -1101,6 +1127,10 @@ class PvpcCard extends HTMLElement {
     const barW = slot * 0.66;
     const yPos = (value) => padTop + innerH - (value / axisMax) * innerH;
 
+    // Patrón «cebra» a 45º: rallas con el color de fondo de la tarjeta,
+    // para distinguir de un vistazo la copa (cargos) de la base (energía).
+    const defs = `<defs><pattern id="pvpc-zebra" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="2.4" height="6" fill="var(--card-background-color, #fff)" opacity="0.5"/></pattern></defs>`;
+
     let grid = "";
     for (let step = 0; step <= 4; step += 1) {
       const value = (axisMax * step) / 4;
@@ -1159,6 +1189,11 @@ class PvpcCard extends HTMLElement {
         )}" height="${copaHeight.toFixed(1)}" rx="2.5" fill="${
           meta.color
         }" opacity="0.75">${tooltip}</rect>`;
+        // Rallas 45º encima de la copa: los cargos quedan marcados también
+        // por textura, no solo por el alpha.
+        bars += `<rect x="${x.toFixed(1)}" y="${yTotal.toFixed(1)}" width="${barW.toFixed(
+          1
+        )}" height="${copaHeight.toFixed(1)}" rx="2.5" fill="url(#pvpc-zebra)" pointer-events="none"/>`;
         separators += `<line class="seg" x1="${x.toFixed(1)}" y1="${yEnergy.toFixed(
           1
         )}" x2="${(x + barW).toFixed(1)}" y2="${yEnergy.toFixed(
@@ -1191,7 +1226,7 @@ class PvpcCard extends HTMLElement {
 
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(
       this._t("chart_aria")
-    )}" preserveAspectRatio="xMidYMid meet">${grid}${columns}${bars}${separators}${avgLine}${labels}</svg>`;
+    )}" preserveAspectRatio="xMidYMid meet">${defs}${grid}${columns}${bars}${separators}${avgLine}${labels}</svg>`;
   }
 
   _statsHtml(hours, unit) {
@@ -1268,7 +1303,7 @@ const STYLES = `
   .legend { display: flex; gap: 14px; margin-top: 8px; flex-wrap: wrap; }
   .legend-item { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75em; color: var(--secondary-text-color, #777); }
   .bar-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--secondary-text-color, #999); }
-  .bar-swatch.dim { opacity: 0.75; }
+  .bar-swatch-svg { display: inline-block; width: 10px; height: 10px; }
   .note { margin-top: 8px; font-size: 0.75em; color: var(--secondary-text-color, #777); }
   .stats {
     display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;

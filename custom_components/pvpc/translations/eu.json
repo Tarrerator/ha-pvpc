@@ -57,6 +57,21 @@
         },
         "description": "Merkatu-preziora aplikatutako kostu-modeloa. Lehenes balioak 2026ko faktura espainiarren aurka balidatu dira; egokitu zure fakturara.",
         "title": "PVPC aukerak"
+      },
+      "values": {
+        "title": "Modeluaren balioak",
+        "description": "Konpainia bat aukeratuta, modeluaren balioak ez dira editagarriak; «Pertsonalizatua»-rekin, bai.",
+        "data": {
+          "toll_p1": "P1 puntako peajea (€/kWh)",
+          "toll_p2": "P2 llanoko peajea (€/kWh)",
+          "toll_p3": "P3 valleko peajea (€/kWh)",
+          "tax_rate": "Electricitatearen zerga (%)",
+          "vat_rate": "Zerga gehitua (%)",
+          "fixed_daily": "Kostu finkoak (€/egun)",
+          "consumption_kw": "Batez besteko kontsumoa (kW)",
+          "update_interval": "Freskatze-tartea (min)"
+        },
+        "data_description": {}
       }
     }
   }
