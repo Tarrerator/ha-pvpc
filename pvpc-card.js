@@ -22,9 +22,17 @@
  *   - La hora actual se marca con una columna tenue (25 %) desde la base
  *     hasta encima de la flecha, en lugar del contorno de la barra.
  *   - Traducciones: castellano, inglés, catalán, gallego y euskara.
+ *
+ * v0.5.3:
+ *   - El chip «ahora» lleva un badge redondeado con el punto del periodo
+ *     y la flecha de la hora actual de la gráfica, sobre el azul tenue
+ *     de la columna now.
+ *   - «Más barata»/«Más cara» en dos líneas, con unidades en la tarifa.
+ *   - Guarda de firma en el diálogo de opciones: ya no se repinta en
+ *     cada refresco de hass y los inputs conservan el foco.
  */
 
-const PVPC_CARD_VERSION = "0.5.2";
+const PVPC_CARD_VERSION = "0.5.3";
 const DEFAULT_ENTITY = "sensor.pvpc_price";
 // El mercado diario cierra a las 20:00 y e·sios publica la tarifa del
 // día siguiente sobre las 20:15; la integración consulta una sola vez
@@ -923,6 +931,21 @@ class PvpcCard extends HTMLElement {
   /** Repinta solo el diálogo; el cuerpo de la tarjeta no se toca. */
   _renderDialog() {
     if (!this._dlgHost) return;
+    // Firma del estado del diálogo: si no cambia, no se reescribe el DOM.
+    // Sin esta guarda, cada refresco de hass (cualquier entidad del hogar)
+    // reconstruía el diálogo y robaba el foco de los inputs en marcha.
+    const sig = this._opt
+      ? JSON.stringify([
+          this._opt.phase,
+          this._opt.flowId,
+          this._opt.step && this._opt.step.step_id,
+          this._opt.formErrors,
+          this._opt.error,
+          this._opt.values && this._opt.values.company,
+        ])
+      : "";
+    if (sig === this._dlgSig) return;
+    this._dlgSig = sig;
     this._dlgHost.innerHTML = this._opt ? this._optDialogHtml() : "";
     this._bindDialog();
   }
@@ -1026,7 +1049,10 @@ class PvpcCard extends HTMLElement {
       const meta = this._periodMeta(nowRow.period);
       nowChip = `
         <div class="now">
-          <span class="dot" style="background:${meta.color}"></span>
+          <span class="now-badge" title="${escapeHtml(meta.label)}">
+            <span class="dot" style="background:${meta.color}"></span>
+            <svg class="now-arrow" viewBox="0 0 9 7" aria-hidden="true"><path d="M4.5 7 L0 0 H9 Z" fill="var(--primary-color, #03a9f4)"/></svg>
+          </span>
           <div>
             <div class="now-value">${fmtNum(this._barValue(nowRow), 3, locale)} ${unit}</div>
             <div class="now-label">${escapeHtml(this._t("now_prefix"))}${escapeHtml(meta.label)}</div>
@@ -1248,11 +1274,11 @@ class PvpcCard extends HTMLElement {
         </div>
         <div class="stat">
           <div class="stat-label">${this._t("cheapest")}</div>
-          <div class="stat-value good">${hourRange(cheapest.row.hour)} ~ ${fmtNum(cheapest.value, 3, locale)}</div>
+          <div class="stat-value good"><span class="stat-hours">${hourRange(cheapest.row.hour)}</span><span class="stat-price">${fmtNum(cheapest.value, 3, locale)} ${unit}</span></div>
         </div>
         <div class="stat">
           <div class="stat-label">${this._t("priciest")}</div>
-          <div class="stat-value bad">${hourRange(mostExpensive.row.hour)} ~ ${fmtNum(mostExpensive.value, 3, locale)}</div>
+          <div class="stat-value bad"><span class="stat-hours">${hourRange(mostExpensive.row.hour)}</span><span class="stat-price">${fmtNum(mostExpensive.value, 3, locale)} ${unit}</span></div>
         </div>
       </div>`;
   }
@@ -1269,6 +1295,15 @@ const STYLES = `
   .now-value { font-size: 1.05em; font-weight: 600; white-space: nowrap; }
   .now-label { font-size: 0.72em; color: var(--secondary-text-color, #777); }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
+  /* Caja redondeada del chip «ahora»: punto del periodo + flecha de la
+     hora actual de la gráfica, sobre el azul tenue de la columna now. */
+  .now-badge {
+    position: relative; flex: 0 0 auto; width: 26px; height: 26px;
+    border-radius: 9px; display: inline-flex; align-items: center; justify-content: center;
+    background: var(--primary-color, #03a9f4);
+    background: color-mix(in srgb, var(--primary-color, #03a9f4) 25%, transparent);
+  }
+  .now-arrow { position: absolute; width: 9px; height: 7px; }
   .gear {
     position: absolute; top: 10px; right: 10px; z-index: 2;
     background: none; border: none; padding: 4px; border-radius: 6px;
@@ -1312,6 +1347,8 @@ const STYLES = `
   }
   .stat-label { font-size: 0.72em; color: var(--secondary-text-color, #777); }
   .stat-value { font-size: 0.95em; font-weight: 600; margin-top: 2px; }
+  .stat-hours { display: block; font-size: 0.82em; font-weight: 500; color: var(--secondary-text-color, #777); }
+  .stat-price { display: block; }
   .stat-value.good { color: var(--success-color, #43a047); }
   .stat-value.bad { color: var(--error-color, #e53935); }
   .overlay {

@@ -118,14 +118,41 @@ class PvpcOptionsFlow(OptionsFlow):
     deja editables.
     """
 
-    VALUE_LABELS = {
-        CONF_TOLL_P1: "Peaje P1 (€/kWh)",
-        CONF_TOLL_P2: "Peaje P2 (€/kWh)",
-        CONF_TOLL_P3: "Peaje P3 (€/kWh)",
-        CONF_TAX_RATE: "Impuesto electricidad (%)",
-        CONF_VAT_RATE: "IVA (%)",
-        CONF_FIXED_DAILY: "Cargos fijos (€/día)",
-    }
+    MODEL_KEYS = (
+        CONF_TOLL_P1,
+        CONF_TOLL_P2,
+        CONF_TOLL_P3,
+        CONF_TAX_RATE,
+        CONF_VAT_RATE,
+        CONF_FIXED_DAILY,
+    )
+
+    @staticmethod
+    def _fmt(value) -> str:
+        """Formato castellano de un valor del modelo para los placeholders."""
+        text = f"{float(value):.6f}".rstrip("0").rstrip(".")
+        return text.replace(".", ",")
+
+    def _placeholders(self) -> dict:
+        """Los seis valores del modelo, para la descripción del paso."""
+        company = getattr(self, "_company", DEFAULT_COMPANY)
+        if company == COMPANY_CUSTOM:
+            values = dict(self._current())
+            values.setdefault(CONF_TOLL_P1, DEFAULT_TOLL_P1)
+            values.setdefault(CONF_TOLL_P2, DEFAULT_TOLL_P2)
+            values.setdefault(CONF_TOLL_P3, DEFAULT_TOLL_P3)
+            values.setdefault(CONF_TAX_RATE, DEFAULT_TAX_RATE)
+            values.setdefault(CONF_VAT_RATE, DEFAULT_VAT_RATE)
+            values.setdefault(CONF_FIXED_DAILY, DEFAULT_FIXED_DAILY)
+        else:
+            values = apply_company({}, company)
+        out = {}
+        for key in self.MODEL_KEYS:
+            try:
+                out[key] = self._fmt(values[key])
+            except (TypeError, ValueError, KeyError):
+                pass
+        return out
 
     def _current(self):
         return {**self.config_entry.data, **self.config_entry.options}
@@ -164,8 +191,8 @@ class PvpcOptionsFlow(OptionsFlow):
         )
         return self.async_show_form(step_id="init", data_schema=schema)
 
-    async def async_step_values(self, user_input=None):
-        """Paso 2: valores del modelo, bloqueados salvo «Personalizado»."""
+    async def async_step_values(self, user_input: dict | None = None):
+        """Paso 2: valores del modelo (bloqueados salvo «Personalizado»)."""
         company = getattr(self, "_company", DEFAULT_COMPANY)
         current = self._current()
 
@@ -184,16 +211,6 @@ class PvpcOptionsFlow(OptionsFlow):
 
         locked = company != COMPANY_CUSTOM
         if locked:
-            values = apply_company({}, company)
-            lines = [
-                f"- **{label}**: {values[key]}"
-                for key, label in self.VALUE_LABELS.items()
-                if key in values
-            ]
-            description = (
-                "Valores fijados por la compañía elegida; solo se editan "
-                "el consumo y el intervalo:\n\n" + "\n".join(lines)
-            )
             schema = probatio.Schema(
                 {
                     probatio.Optional(
@@ -207,7 +224,6 @@ class PvpcOptionsFlow(OptionsFlow):
                 }
             )
         else:
-            description = None
             schema = probatio.Schema(
                 {
                     probatio.Optional(
@@ -251,6 +267,12 @@ class PvpcOptionsFlow(OptionsFlow):
                 data.update(user_input)
             return self.async_create_entry(title="", data=data)
 
+        # async_show_form no acepta `description` (solo async_create_entry):
+        # pasarlo lanzaba TypeError y devolvía 500 al enviar el paso 1.
+        # El texto del paso vive en las traducciones y los valores del
+        # modelo entran como placeholders.
         return self.async_show_form(
-            step_id="values", data_schema=schema, description=description
+            step_id="values" if locked else "custom",
+            data_schema=schema,
+            description_placeholders=self._placeholders(),
         )

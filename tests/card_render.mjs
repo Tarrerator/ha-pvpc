@@ -162,12 +162,24 @@ assert.ok(
 assert.ok(!html.includes("e·sios"), "no debe citarse la fuente en ningún sitio");
 assert.ok(!html.includes('class="foot"'), "el pie con la fuente debe estar eliminado");
 assert.ok(
-  /stat-value good">[0-9]{2}:00-[0-9]{2}:00 ~ [0-9]/.test(html),
-  "la más barata debe mostrar la franja horaria y el precio"
+  /stat-value good"><span class="stat-hours">[0-9]{2}:00-[0-9]{2}:00<\/span><span class="stat-price">[0-9.,]+ €\/kWh<\/span>/.test(
+    html
+  ),
+  "la más barata debe mostrar franja y precio con unidades, en dos líneas"
 );
 assert.ok(
-  /stat-value bad">[0-9]{2}:00-[0-9]{2}:00 ~ [0-9]/.test(html),
-  "la más cara debe mostrar la franja horaria y el precio"
+  /stat-value bad"><span class="stat-hours">[0-9]{2}:00-[0-9]{2}:00<\/span><span class="stat-price">[0-9.,]+ €\/kWh<\/span>/.test(
+    html
+  ),
+  "la más cara debe mostrar franja y precio con unidades, en dos líneas"
+);
+assert.ok(
+  html.includes('class="now-badge"') && html.includes('class="now-arrow"'),
+  "el chip «ahora» debe llevar el badge con punto y flecha"
+);
+assert.ok(
+  !html.includes(" ~ "),
+  "la franja y la tarifa ya no se separan con «~»"
 );
 assert.ok(html.includes("Hoy"), "debe incluir el chip Hoy");
 assert.ok(html.includes("Mañana"), "debe incluir el chip Mañana");

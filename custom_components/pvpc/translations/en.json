@@ -60,7 +60,16 @@
       },
       "values": {
         "title": "Model values",
-        "description": "With a supplier chosen, the model values are read-only; with «Custom», they are editable.",
+        "description": "The chosen company fixes these values; only consumption and interval are editable: P1 toll {toll_p1} €/kWh, P2 toll {toll_p2} €/kWh, P3 toll {toll_p3} €/kWh, electricity tax {tax_rate} %, VAT {vat_rate} %, fixed charges {fixed_daily} €/day.",
+        "data": {
+          "consumption_kw": "Average consumption (kW)",
+          "update_interval": "Update interval (min)"
+        },
+        "data_description": {}
+      },
+      "custom": {
+        "title": "Custom values",
+        "description": "Free editing of the model values and the estimate.",
         "data": {
           "toll_p1": "P1 peak toll (€/kWh)",
           "toll_p2": "P2 off-peak toll (€/kWh)",

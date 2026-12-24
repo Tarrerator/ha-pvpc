@@ -60,7 +60,16 @@
       },
       "values": {
         "title": "Valors del model",
-        "description": "Amb una companyia triada, els valors del model són de només lectura; amb «Personalitzat», són editables.",
+        "description": "La companyia escollida fixa aquests valors; només es editen el consum i l'interval: peatge P1 {toll_p1} €/kWh, peatge P2 {toll_p2} €/kWh, peatge P3 {toll_p3} €/kWh, impost {tax_rate} %, IVA {vat_rate} %, càrrecs fixos {fixed_daily} €/dia.",
+        "data": {
+          "consumption_kw": "Consum mitjà (kW)",
+          "update_interval": "Interval d'actualització (min)"
+        },
+        "data_description": {}
+      },
+      "custom": {
+        "title": "Valors personalitzats",
+        "description": "Edició lliure dels valors del model i de l'estimació.",
         "data": {
           "toll_p1": "Peatge P1 punta (€/kWh)",
           "toll_p2": "Peatge P2 plana (€/kWh)",

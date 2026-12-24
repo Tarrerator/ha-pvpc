@@ -60,7 +60,16 @@
       },
       "values": {
         "title": "Valores del modelo",
-        "description": "Con una compañía elegida, los valores del modelo son de solo lectura; con «Personalizado», editables.",
+        "description": "La compañía elegida fija estos valores; solo se editan el consumo y el intervalo: peaje P1 {toll_p1} €/kWh, peaje P2 {toll_p2} €/kWh, peaje P3 {toll_p3} €/kWh, impuesto {tax_rate} %, IVA {vat_rate} %, cargos fijos {fixed_daily} €/día.",
+        "data": {
+          "consumption_kw": "Consumo medio (kW)",
+          "update_interval": "Intervalo de actualización (min)"
+        },
+        "data_description": {}
+      },
+      "custom": {
+        "title": "Valores personalizados",
+        "description": "Edición libre de los valores del modelo y de la estimación.",
         "data": {
           "toll_p1": "Peaje P1 punta (€/kWh)",
           "toll_p2": "Peaje P2 llano (€/kWh)",

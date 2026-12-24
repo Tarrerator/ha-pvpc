@@ -64,12 +64,14 @@ class _OptionsFlow:
     def __init__(self):
         self.config_entry = None
 
-    def async_show_form(self, step_id, data_schema=None, errors=None, description=None):
+    def async_show_form(
+        self, step_id, data_schema=None, errors=None, description_placeholders=None
+    ):
         captured["form"] = {
             "step_id": step_id,
             "schema": data_schema,
             "errors": errors or {},
-            "description": description,
+            "placeholders": description_placeholders or {},
         }
         return {"type": "form", "step_id": step_id}
 
@@ -193,8 +195,9 @@ check(
     str(schema_keys(form)),
 )
 check(
-    "el paso bloqueado muestra los valores como texto",
-    bool(form) and "Peaje P1" in (form.get("description") or ""),
+    "el paso bloqueado envía los valores como placeholders",
+    bool(form) and (form.get("placeholders") or {}).get("toll_p1") == "0,097553",
+    str(form.get("placeholders")),
 )
 
 captured.pop("entry", None)
@@ -224,13 +227,17 @@ flow2 = config_flow.PvpcOptionsFlow()
 flow2.config_entry = _Entry()
 asyncio.run(flow2.async_step_init({"company": "custom"}))
 form = captured.get("form")
-check("custom también lleva al paso 2", form is not None and form["step_id"] == "values")
+check("custom lleva al paso custom", form is not None and form["step_id"] == "custom")
 check(
     "el paso custom declara 8 campos editables",
     len(schema_keys(form)) == 8,
     str(schema_keys(form)),
 )
-check("el paso custom no lleva descripción de solo lectura", not (form.get("description") or ""))
+check(
+    "el paso custom también envía placeholders",
+    (form.get("placeholders") or {}).get("vat_rate") == "21",
+    str(form.get("placeholders")),
+)
 asyncio.run(
     flow2.async_step_values(
         {"toll_p1": 0.5, "vat_rate": 10.0, "fixed_daily": 0.1, "consumption_kw": 1.0}

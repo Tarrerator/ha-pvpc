@@ -59,8 +59,17 @@
         "title": "PVPC aukerak"
       },
       "values": {
-        "title": "Modeluaren balioak",
-        "description": "Konpainia bat aukeratuta, modeluaren balioak ez dira editagarriak; «Pertsonalizatua»-rekin, bai.",
+        "title": "Ereduaren balioak",
+        "description": "Aukeratutako konpainiak balio hauek finkatzen ditu; kontsumoa eta tartea soilik editagarriak: P1 zerga {toll_p1} €/kWh, P2 zerga {toll_p2} €/kWh, P3 zerga {toll_p3} €/kWh, zerga {tax_rate} %, BBP {vat_rate} %, kostu finkoak {fixed_daily} €/egun.",
+        "data": {
+          "consumption_kw": "Batez besteko kontsumoa (kW)",
+          "update_interval": "Freskatze-tartea (min)"
+        },
+        "data_description": {}
+      },
+      "custom": {
+        "title": "Balio pertsonalizatuak",
+        "description": "Ereduaren eta estimazioaren balioak librez editatzea.",
         "data": {
           "toll_p1": "P1 puntako peajea (€/kWh)",
           "toll_p2": "P2 llanoko peajea (€/kWh)",
