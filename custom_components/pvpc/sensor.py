@@ -9,7 +9,6 @@ o desde plantillas/automatizaciones.
 from __future__ import annotations
 
 from datetime import datetime
-from zoneinfo import ZoneInfo
 
 from homeassistant.components.sensor import (
     SensorEntity,
