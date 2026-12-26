@@ -45,9 +45,16 @@
  *   - Options flow: el step de los peajes baja a 0.001 (el core exige
  *     step >= 0.001) y la base vuelve a OptionsFlow, compatible con el
  *     update listener de la integración. Corrige el 400 al abrir.
+ *
+ * v0.5.7:
+ *   - Options flow: el campo «Consumo medio (kW)» es opcional y no
+ *     requiere un valor. Si se deja vacío, se usa 0.0 como valor por
+ *     defecto. Corrige el error «expected float at
+ *     'avance.consumption_kw'» al guardar con una comercializadora
+ *     preseleccionada.
  */
 
-const PVPC_CARD_VERSION = "0.5.6";
+const PVPC_CARD_VERSION = "0.5.7";
 const DEFAULT_ENTITY = "sensor.pvpc_price";
 // El mercado diario cierra a las 20:00 y e·sios publica la tarifa del
 // día siguiente sobre las 20:15; la integración consulta una sola vez

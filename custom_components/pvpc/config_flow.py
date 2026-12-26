@@ -171,7 +171,13 @@ class PvpcOptionsFlow(OptionsFlow):
             
             # Sección: consumo y actualización.
             avance = user_input.get("avance", {})
-            data[CONF_CONSUMPTION_KW] = avance.get(CONF_CONSUMPTION_KW, "")
+            consumption = avance.get(CONF_CONSUMPTION_KW)
+            # Si el campo está vacío o es None, usar 0.0 (valor por defecto).
+            data[CONF_CONSUMPTION_KW] = (
+                float(consumption)
+                if consumption not in (None, "")
+                else 0.0
+            )
             data[CONF_UPDATE_INTERVAL] = avance.get(
                 CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL
             )
@@ -319,7 +325,6 @@ class PvpcOptionsFlow(OptionsFlow):
                         {
                             probatio.Optional(
                                 CONF_CONSUMPTION_KW,
-                                default=default(CONF_CONSUMPTION_KW, ""),
                             ): selector.NumberSelector(
                                 selector.NumberSelectorConfig(
                                     min=0.0,
