@@ -2,9 +2,13 @@
 
 Integración de Home Assistant para el **precio horario de la electricidad
 regulada en España (PVPC 2.0TD)**, con datos de la API de e·sios (Red
-Eléctrica de España), aplicación del **modelo de coste completo** (energía
-+ peajes + impuestos) y una **tarjeta Lovelace** con la gráfica del coste
-total por hora.
+Eléctrica de España) y aplicación del **modelo de coste completo**
+(energía + peajes + impuestos).
+
+La visualización en dashboard vive en un repositorio separado:
+**[ha-pvpc-card](https://github.com/Tarrerator/ha-pvpc-card)**, una
+tarjeta Lovelace que lee `sensor.pvpc_price` y dibuja la gráfica del
+coste por hora.
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Tarrerator&repository=ha-pvpc&category=integration)
 
@@ -31,24 +35,9 @@ total por hora.
 - **Categorías de la CNMC**: las opciones se agrupan según las categorías
   oficiales de la factura de la luz (costes regulados, impuestos, término
   fijo y cargos, estimación y refresco).
-- **Tarjeta Lovelace `pvpc-card`**: gráfica SVG del coste total por hora
-  con barras divididas en base (precio de la energía, opacidad completa) y
-  copa (resto de costes, 75 %), coloreadas por periodo, con divisor entre
-  ambas partes. Chips de día (ayer/hoy/mañana), estadísticas (media, hora
-  más barata, hora más cara), tooltip por barra y tema de HA (variables
-  CSS oficiales). **Configurable desde la UI** con el editor visual
-  estándar de Lovelace. Sin dependencias externas.
-- **Configuración en un solo sitio**: los valores de coste (compañía,
-  peajes, impuestos, consumo…) se editan en las **Opciones de la
-  integración** (Ajustes → Dispositivos y servicios → PVPC → Opciones).
-  La tarjeta, en cambio, se configura con el editor visual estándar de
-  Lovelace. Al guardar las opciones, la entidad se recarga sin reiniciar
-  Home Assistant.
-- **Hora actual marcada**: una columna azul tenue (25 % de opacidad) desde
-  la base de la gráfica hasta encima de la flecha señala la hora en curso.
-- **Multilingüe**: la tarjeta y la integración se muestran en castellano,
-  inglés, catalán (que cubre también el valenciano), gallego y euskara
-  según el idioma del perfil de Home Assistant.
+- **Multilingüe**: la integración se muestra en castellano, inglés,
+  catalán (que cubre también el valenciano), gallego y euskara según el
+  idioma del perfil de Home Assistant.
 - **Sin dependencias adicionales**: usa `aiohttp`, que ya incluye Home
   Assistant.
 
@@ -75,51 +64,26 @@ total por hora.
 
 La alta valida el token con una descarga real antes de guardarlo.
 
-### Tarjeta Lovelace
+### Tarjeta Lovelace (opcional, repositorio aparte)
 
-HACS solo instala el `custom_components/` de la integración. El JS de la
-tarjeta, que vive en la raíz del repositorio, no se publica en
-`/hacsfiles/` ni en `www/community/`, así que añade el recurso vía jsDelivr:
+La gráfica se muestra con la tarjeta
+**[ha-pvpc-card](https://github.com/Tarrerator/ha-pvpc-card)**, que se
+instala de forma independiente vía HACS (categoría *Panel de control*).
+Ambos componentes se actualizan por separado:
 
-1. Ajustes → Dashboards → ⋮ → **Recursos**.
-2. Añadir recurso → URL
-   `https://cdn.jsdelivr.net/gh/Tarrerator/ha-pvpc@main/pvpc-card.js`,
-   tipo *Módulo JavaScript*.
-3. En cualquier dashboard, Añadir tarjeta → busca **PVPC cost card**.
+- **ha-pvpc** (este repo): datos de e·sios, modelo de coste, sensores y
+  configuración (comercializadora, peajes, impuestos, consumo…).
+- **ha-pvpc-card**: lectura de la entidad y dibujado; solo configurables
+  la entidad, el título, el modo y los días.
 
-Para fijar versión, sustituye `@main` por la etiqueta del release (por
-ejemplo `@v0.2.3`): las etiquetas son inmutables y jsDelivr las sirve al
-instante. `@main` se cachea hasta unas 12 horas.
-
-Alternativa sin CDN: copia `pvpc-card.js` del release a `/config/www/` y
-apunta el recurso a `/local/pvpc-card.js`.
-
-## Configuración de la tarjeta
-
-La tarjeta incluye **editor visual**: en el dashboard, ⋮ sobre la tarjeta →
-*Editar* y configura todo desde la UI (entidad, título, modo, consumo,
-días y estadísticas). La configuración de coste (comercializadora, peajes,
-impuestos…) vive solo en las **Opciones de la integración**; al guardar,
-la entidad se recarga sin reiniciar Home Assistant.
-El YAML sigue siendo válido y equivalente:
-
-```yaml
-type: custom:pvpc-card
-entity: sensor.pvpc_price   # opcional, sensor por defecto
-title: Coste de la Luz        # opcional, este es el defecto
-mode: price                 # price = €/kWh total | cost = €/h
-consumption_kw: 0.9         # opcional, consumo medio (solo modo cost)
-days: [today, tomorrow]     # días disponibles en los chips
-show_stats: true            # media, más barata y más cara
-```
-
-- **mode: price** (defecto): cada barra es el coste total €/kWh de la hora
-  (energía + peajes + impuestos). No necesita ningún dato de consumo.
-- **mode: cost**: cada barra es el coste horario en €. Usa `eur_per_hour`
-  si la integración lo calcula (consumo medio configurado en Opciones) o
-  multiplica por `consumption_kw` si se define en la tarjeta.
+Instalación de la tarjeta: sigue las instrucciones del
+[repositorio ha-pvpc-card](https://github.com/Tarrerator/ha-pvpc-card#instalación).
 
 ## Configuración de la integración (Opciones)
+
+Todos los valores de coste se editan en las **Opciones de la integración**
+(Ajustes → Dispositivos y servicios → PVPC → Opciones). Al guardar, la
+entidad se recarga sin reiniciar Home Assistant.
 
 | Clave | Defecto | Descripción |
 |---|---|---|
@@ -197,12 +161,12 @@ python3 tests/test_coordinator.py
 # Tests de la mini-db de compañías
 python3 tests/test_companies.py
 
-# Test de render de la tarjeta (sin navegador)
-node tests/card_render.mjs
-
-# Vista previa SVG de la gráfica (para inspección visual)
-node tests/svg_preview.mjs > /tmp/pvpc_preview.svg
+# Tests del config flow (requiere probatio)
+python3 tests/test_config_flow.py
 ```
+
+Los tests de la tarjeta (render y vista previa SVG) viven en el
+repositorio [ha-pvpc-card](https://github.com/Tarrerator/ha-pvpc-card).
 
 ## Estructura
 
@@ -211,9 +175,8 @@ custom_components/pvpc/   Integración (config flow, coordinator, sensores)
 custom_components/pvpc/companies.json   Mini-db de comercializadoras
 custom_components/pvpc/translations/   Textos del flujo (en, ca, gl, eu; el
                           castellano vive en strings.json)
-pvpc-card.js              Tarjeta Lovelace (HTML5 + SVG, sin dependencias)
-tests/                    Tests del coste, del coordinator, de la mini-db y
-                          del render
+tests/                    Tests del coste, del coordinator, de la mini-db
+                          y del config flow
 images/                   Capturas del README
 hacs.json                 Metadatos HACS
 ```
