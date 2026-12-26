@@ -11,7 +11,7 @@
       "user": {
         "data": {
           "geo": "Merkatu elektrikoa",
-          "token": "e·sios tokena"
+          "token": "***"
         },
         "data_description": {
           "geo": "Kontsultatuko diren ordu-prezen merkatu-eremua.",
@@ -34,53 +34,63 @@
     "step": {
       "init": {
         "data": {
-          "company": "Hornitzailea",
-          "consumption_kw": "Batez besteko kontsumoa (kW)",
-          "fixed_daily": "Kostu finkoak (€/egun)",
-          "tax_rate": "Electricitatearen zerga (%)",
-          "toll_p1": "P1 puntako peajea (€/kWh)",
-          "toll_p2": "P2 llanoko peajea (€/kWh)",
-          "toll_p3": "P3 valleko peajea (€/kWh)",
-          "update_interval": "Freskatze-tartea (min)",
-          "vat_rate": "Zerga gehitua (%)"
+          "company": "Hornitzailea"
         },
         "data_description": {
-          "company": "Aukeratu zure hornitzailea: bere balioak beteta eta blokeatuta geratzen dira. «Pertsonalizatua»-k askatzen ditu; «Batez bestekoak» taularen batez bestekoa erabiltzen du.",
-          "consumption_kw": "Aukerakoa. Batez besteko potentzia €/h kostuordaina estimatzeko.",
-          "fixed_daily": "Kontratatutako potentzia + bonu soziala + kontagailua, €/egun.",
-          "tax_rate": "Electricitatearen zerga. Gaur egungo A erregimena: 5,11269632 %.",
-          "toll_p1": "Puntako perioko energia-peajea. Aldatu zure fakturak beste balioak adierazten baditu.",
-          "toll_p2": "Llanoko perioko energia-peajea.",
-          "toll_p3": "Valleko perioko energia-peajea.",
-          "update_interval": "Minutu e·sios deskargen artean (gutxienez 5).",
-          "vat_rate": "Aplikatutako zerga gehitua. Orokorra: 21 %."
+          "company": "Aukeratu zure hornitzailea: bere balioak beteta eta blokeatuta geratzen dira. «Pertsonalizatuak» kostuen edizioa askatzen du; «Batez bestekoak» taularen batez bestekoa erabiltzen du."
         },
         "description": "Merkatu-preziora aplikatutako kostu-modeloa. Lehenes balioak 2026ko faktura espainiarren aurka balidatu dira; egokitu zure fakturara.",
-        "title": "PVPC aukerak"
-      },
-      "values": {
-        "title": "Ereduaren balioak",
-        "description": "Aukeratutako konpainiak balio hauek finkatzen ditu; kontsumoa eta tartea soilik editagarriak: P1 zerga {toll_p1} €/kWh, P2 zerga {toll_p2} €/kWh, P3 zerga {toll_p3} €/kWh, zerga {tax_rate} %, BBP {vat_rate} %, kostu finkoak {fixed_daily} €/egun.",
-        "data": {
-          "consumption_kw": "Batez besteko kontsumoa (kW)",
-          "update_interval": "Freskatze-tartea (min)"
-        },
-        "data_description": {}
-      },
-      "custom": {
-        "title": "Balio pertsonalizatuak",
-        "description": "Ereduaren eta estimazioaren balioak librez editatzea.",
-        "data": {
-          "toll_p1": "P1 puntako peajea (€/kWh)",
-          "toll_p2": "P2 llanoko peajea (€/kWh)",
-          "toll_p3": "P3 valleko peajea (€/kWh)",
-          "tax_rate": "Electricitatearen zerga (%)",
-          "vat_rate": "Zerga gehitua (%)",
-          "fixed_daily": "Kostu finkoak (€/egun)",
-          "consumption_kw": "Batez besteko kontsumoa (kW)",
-          "update_interval": "Freskatze-tartea (min)"
-        },
-        "data_description": {}
+        "title": "PVPC aukerak",
+        "sections": {
+          "regulada": {
+            "name": "Kostu arautuak (peajeak)",
+            "description": "Perioko energia-peajeak. Aldatu zure fakturak beste balioak adierazten baditu.",
+            "data": {
+              "toll_p1": "P1 puntako peajea (€/kWh)",
+              "toll_p2": "P2 llanoko peajea (€/kWh)",
+              "toll_p3": "P3 valleko peajea (€/kWh)"
+            },
+            "data_description": {
+              "toll_p1": "Puntako perioko energia-peajea.",
+              "toll_p2": "Llanoko perioko energia-peajea.",
+              "toll_p3": "Valleko perioko energia-peajea."
+            }
+          },
+          "impuestos": {
+            "name": "Zergak",
+            "description": "Energian aplikatzen diren zergak.",
+            "data": {
+              "tax_rate": "Electricitatearen zerga (%)",
+              "vat_rate": "Zerga gehitua (%)"
+            },
+            "data_description": {
+              "tax_rate": "Electricitatearen zerga. Gaur egungo A erregimena: 5,11269632 %.",
+              "vat_rate": "Aplikatutako zerga gehitua. Orokorra: 21 %."
+            }
+          },
+          "fijos": {
+            "name": "Kostu finkoak",
+            "description": "Kontsumoarekiko independentak diren kostu finkoak.",
+            "data": {
+              "fixed_daily": "Kostu finkoak (€/egun)"
+            },
+            "data_description": {
+              "fixed_daily": "Kontratatutako potentzia + bonu soziala + kontagailua, €/egun."
+            }
+          },
+          "avance": {
+            "name": "Kontsumoa eta freskatzea",
+            "description": "Kostuorddainaren estimazioa eta deskarga-maiztasuna.",
+            "data": {
+              "consumption_kw": "Batez besteko kontsumoa (kW)",
+              "update_interval": "Freskatze-tartea (min)"
+            },
+            "data_description": {
+              "consumption_kw": "Aukerakoa. Batez besteko potentzia €/h kostuordaina estimatzeko.",
+              "update_interval": "Minutu e·sios deskargen artean (gutxienez 5)."
+            }
+          }
+        }
       }
     }
   }

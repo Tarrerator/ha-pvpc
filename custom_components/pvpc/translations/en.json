@@ -11,7 +11,7 @@
       "user": {
         "data": {
           "geo": "Electricity market",
-          "token": "e·sios token"
+          "token": "***"
         },
         "data_description": {
           "geo": "Territory whose hourly prices will be fetched.",
@@ -34,53 +34,63 @@
     "step": {
       "init": {
         "data": {
-          "company": "Supplier",
-          "consumption_kw": "Average consumption (kW)",
-          "fixed_daily": "Fixed charges (€/day)",
-          "tax_rate": "Electricity tax (%)",
-          "toll_p1": "P1 peak toll (€/kWh)",
-          "toll_p2": "P2 off-peak toll (€/kWh)",
-          "toll_p3": "P3 valley toll (€/kWh)",
-          "update_interval": "Update interval (min)",
-          "vat_rate": "VAT (%)"
+          "company": "Supplier"
         },
         "data_description": {
-          "company": "Choose your supplier: its values are filled in and locked. «Custom» unlocks them; «Average» uses the mean of the table.",
-          "consumption_kw": "Optional. Average power to estimate the hourly cost in €/h.",
-          "fixed_daily": "Contracted power + social bonus + meter, in €/day.",
-          "tax_rate": "Electricity tax. Current regime A: 5.11269632 %.",
-          "toll_p1": "Peak period energy toll. Change it if your bill shows different values.",
-          "toll_p2": "Off-peak period energy toll.",
-          "toll_p3": "Valley period energy toll.",
-          "update_interval": "Minutes between e·sios downloads (minimum 5).",
-          "vat_rate": "Applied VAT. Standard: 21 %."
+          "company": "Choose your supplier: its values are filled in and locked. «Custom» unlocks the cost fields; «Average» uses the mean of the table."
         },
         "description": "Cost model applied on top of the market price. Default values are validated against Spanish bills from 2026; adjust them to your bill.",
-        "title": "PVPC options"
-      },
-      "values": {
-        "title": "Model values",
-        "description": "The chosen company fixes these values; only consumption and interval are editable: P1 toll {toll_p1} €/kWh, P2 toll {toll_p2} €/kWh, P3 toll {toll_p3} €/kWh, electricity tax {tax_rate} %, VAT {vat_rate} %, fixed charges {fixed_daily} €/day.",
-        "data": {
-          "consumption_kw": "Average consumption (kW)",
-          "update_interval": "Update interval (min)"
-        },
-        "data_description": {}
-      },
-      "custom": {
-        "title": "Custom values",
-        "description": "Free editing of the model values and the estimate.",
-        "data": {
-          "toll_p1": "P1 peak toll (€/kWh)",
-          "toll_p2": "P2 off-peak toll (€/kWh)",
-          "toll_p3": "P3 valley toll (€/kWh)",
-          "tax_rate": "Electricity tax (%)",
-          "vat_rate": "VAT (%)",
-          "fixed_daily": "Fixed charges (€/day)",
-          "consumption_kw": "Average consumption (kW)",
-          "update_interval": "Update interval (min)"
-        },
-        "data_description": {}
+        "title": "PVPC options",
+        "sections": {
+          "regulada": {
+            "name": "Regulated costs (tolls)",
+            "description": "Energy tolls by period. Change them if your bill shows different values.",
+            "data": {
+              "toll_p1": "P1 peak toll (€/kWh)",
+              "toll_p2": "P2 off-peak toll (€/kWh)",
+              "toll_p3": "P3 valley toll (€/kWh)"
+            },
+            "data_description": {
+              "toll_p1": "Peak period energy toll.",
+              "toll_p2": "Off-peak period energy toll.",
+              "toll_p3": "Valley period energy toll."
+            }
+          },
+          "impuestos": {
+            "name": "Taxes",
+            "description": "Taxes applied on the energy.",
+            "data": {
+              "tax_rate": "Electricity tax (%)",
+              "vat_rate": "VAT (%)"
+            },
+            "data_description": {
+              "tax_rate": "Electricity tax. Current regime A: 5.11269632 %.",
+              "vat_rate": "Applied VAT. Standard: 21 %."
+            }
+          },
+          "fijos": {
+            "name": "Fixed costs",
+            "description": "Fixed charges independent of consumption.",
+            "data": {
+              "fixed_daily": "Fixed charges (€/day)"
+            },
+            "data_description": {
+              "fixed_daily": "Contracted power + social bonus + meter, in €/day."
+            }
+          },
+          "avance": {
+            "name": "Consumption and update",
+            "description": "Hourly cost estimate and download frequency.",
+            "data": {
+              "consumption_kw": "Average consumption (kW)",
+              "update_interval": "Update interval (min)"
+            },
+            "data_description": {
+              "consumption_kw": "Optional. Average power to estimate the hourly cost in €/h.",
+              "update_interval": "Minutes between e·sios downloads (minimum 5)."
+            }
+          }
+        }
       }
     }
   }

@@ -4,15 +4,21 @@ Ejecutar con probatio disponible (el system python puede no tenerlo):
 
     /tmp/probatiovenv/bin/python tests/test_config_flow.py
 
-Regresión de v0.5.1: el options flow usaba DEFAULT_COMPANY sin importarlo
-y devolvía 500 al abrirse. Aquí se construye el formulario real y se
-verifica que se genera y que la compañía resuelve sus valores.
+Regresión v0.5.5: el options flow era multi-paso (init -> values/custom) y
+devolvía HTTP 500 al elegir «Personalizado», porque el core resuelve
+``async_step_<step_id>`` y no existía ``async_step_custom``. Ahora el options
+flow es un único paso con secciones categorizadas y campos que aparecen o
+desaparecen según la operadora. Aquí se construye el formulario real y se
+verifica la creación de la entrada en ambos modos.
 """
 
+import asyncio
 import importlib.util
 import sys
 import types
 from pathlib import Path
+
+import probatio
 
 PVPC_DIR = Path(__file__).resolve().parents[1] / "custom_components" / "pvpc"
 
@@ -33,37 +39,7 @@ def check(name, condition, detail=""):
 captured = {}
 
 
-class _ConfigFlow:
-    def __init_subclass__(cls, domain=None, **kwargs):
-        super().__init_subclass__(**kwargs)
-        cls.domain = domain
-
-    def async_show_form(self, step_id, data_schema=None, errors=None):
-        captured["form"] = {"step_id": step_id, "schema": data_schema, "errors": errors or {}}
-        return {"type": "form", "step_id": step_id}
-
-    def async_create_entry(self, title="", data=None):
-        captured["entry"] = {"title": title, "data": data}
-        return {"type": "create_entry"}
-
-    def async_abort(self, reason):
-        captured["abort"] = reason
-        return {"type": "abort", "reason": reason}
-
-    def _async_current_entries(self):
-        return []
-
-    async def async_set_unique_id(self, uid):
-        pass
-
-    def _abort_if_unique_id_configured(self):
-        pass
-
-
-class _OptionsFlow:
-    def __init__(self):
-        self.config_entry = None
-
+class _FlowBase:
     def async_show_form(
         self, step_id, data_schema=None, errors=None, description_placeholders=None
     ):
@@ -79,15 +55,59 @@ class _OptionsFlow:
         captured["entry"] = {"title": title, "data": data}
         return {"type": "create_entry"}
 
+    def async_abort(self, reason):
+        captured["abort"] = reason
+        return {"type": "abort", "reason": reason}
+
+
+class _ConfigFlow(_FlowBase):
+    def __init_subclass__(cls, domain=None, **kwargs):
+        super().__init_subclass__(**kwargs)
+        cls.domain = domain
+
+    def _async_current_entries(self):
+        return []
+
+    async def async_set_unique_id(self, uid):
+        pass
+
+    def _abort_if_unique_id_configured(self):
+        pass
+
+
+class _OptionsFlowWithReload(_FlowBase):
+    def __init__(self):
+        self.config_entry = None
+
 
 ha = types.ModuleType("homeassistant")
 ha_config = types.ModuleType("homeassistant.config_entries")
 ha_config.ConfigFlow = _ConfigFlow
-ha_config.OptionsFlow = _OptionsFlow
+ha_config.OptionsFlowWithReload = _OptionsFlowWithReload
 ha_config.ConfigEntry = object
 ha_core = types.ModuleType("homeassistant.core")
 ha_core.callback = lambda fn: fn
 ha_core.HomeAssistant = object
+
+# data_entry_flow: section() + Optional con soporte de `visible`.
+# probatio.Optional rechaza `visible`; el core de HA lo añade en su propia
+# subclase, así que la reproducimos aquí.
+ha_def = types.ModuleType("homeassistant.data_entry_flow")
+
+
+def _section(schema, options=None):
+    return schema
+
+
+class _FlowOptional(probatio.Optional):
+    def __init__(self, schema, msg=None, visible=None, **kwargs):
+        super().__init__(schema, msg=msg, **kwargs)
+        self.visible = visible
+
+
+ha_def.section = _section
+ha_def.Optional = _FlowOptional
+
 ha_helpers = types.ModuleType("homeassistant.helpers")
 ha_aiohttp = types.ModuleType("homeassistant.helpers.aiohttp_client")
 ha_aiohttp.async_get_clientsession = lambda hass: None
@@ -99,17 +119,34 @@ class _Selector:
         self.config = config
 
 
+class _SelectorConfig:
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+
+
+class _Mode:
+    BOX = "box"
+    DROPDOWN = "dropdown"
+    LIST = "list"
+
+
 ha_selector.TextSelector = _Selector
 ha_selector.SelectSelector = _Selector
-ha_selector.SelectSelectorConfig = lambda **kwargs: kwargs
+ha_selector.NumberSelector = _Selector
+ha_selector.SelectSelectorConfig = _SelectorConfig
+ha_selector.NumberSelectorConfig = _SelectorConfig
+ha_selector.NumberSelectorMode = _Mode
+ha_selector.SelectSelectorMode = _Mode
 
 ha_helpers.aiohttp_client = ha_aiohttp
 ha_helpers.selector = ha_selector
+
 sys.modules.update(
     {
         "homeassistant": ha,
         "homeassistant.config_entries": ha_config,
         "homeassistant.core": ha_core,
+        "homeassistant.data_entry_flow": ha_def,
         "homeassistant.helpers": ha_helpers,
         "homeassistant.helpers.aiohttp_client": ha_aiohttp,
         "homeassistant.helpers.selector": ha_selector,
@@ -150,21 +187,16 @@ def _load(name):
 
 
 const = _load("const")
-_load("companies")
+companies = _load("companies")
 config_flow = _load("config_flow")
 
-# ---- options flow: dos pasos (compañía -> valores) -------------------------
 
-flow = config_flow.PvpcOptionsFlow()
+# ---- options flow: paso único con secciones --------------------------------
 
 
 class _Entry:
     data = {}
     options = {}
-
-
-flow.config_entry = _Entry()
-import asyncio
 
 
 def schema_keys(form):
@@ -176,38 +208,34 @@ def schema_keys(form):
         return []
 
 
+flow = config_flow.PvpcOptionsFlow()
+flow.config_entry = _Entry()
+
+# Mostrar el formulario (sin user_input): un único paso.
 asyncio.run(flow.async_step_init(None))
 form = captured.get("form")
 check(
-    "el options flow muestra el paso 1",
+    "el options flow muestra un único paso",
     form is not None and form["step_id"] == "init",
+    str(form and form["step_id"]),
 )
-check("el paso 1 declara solo company", schema_keys(form) == ["company"], str(schema_keys(form)))
-
-# Con compañía: el paso 2 queda bloqueado (solo consumo e intervalo).
-captured.pop("form", None)
-asyncio.run(flow.async_step_init({"company": "gas_power"}))
-form = captured.get("form")
-check("la compañía lleva al paso 2", form is not None and form["step_id"] == "values")
 check(
-    "el paso bloqueado declara solo consumo e intervalo",
-    sorted(schema_keys(form)) == ["consumption_kw", "update_interval"],
+    "el paso declara company + 4 secciones",
+    schema_keys(form) == ["company", "regulada", "impuestos", "fijos", "avance"],
     str(schema_keys(form)),
 )
-check(
-    "el paso bloqueado envía los valores como placeholders",
-    bool(form) and (form.get("placeholders") or {}).get("toll_p1") == "0,097553",
-    str(form.get("placeholders")),
-)
 
+# Submit con compañía: la tabla fija los valores y bloquea la edición.
 captured.pop("entry", None)
-asyncio.run(
-    flow.async_step_values({"consumption_kw": 0.9, "update_interval": 30})
-)
+asyncio.run(flow.async_step_init({"company": "gas_power"}))
 entry = captured.get("entry")
 data = entry["data"] if entry else {}
-check("el submit del paso 2 crea la entrada", entry is not None)
-check("la entrada guarda la compañía", data.get("company") == "gas_power", str(data))
+check("el submit con compañía crea la entrada", entry is not None)
+check(
+    "la entrada guarda la compañía",
+    data.get("company") == "gas_power",
+    str(data),
+)
 check(
     "la compañía fija toll_p1",
     data.get("toll_p1") == 0.097553,
@@ -218,38 +246,49 @@ check(
     data.get("vat_rate") == 21.0,
     str(data.get("vat_rate")),
 )
-check("se conserva el consumo del usuario", data.get("consumption_kw") == 0.9)
+check(
+    "la compañía fija fixed_daily",
+    data.get("fixed_daily") == 0.354,
+    str(data.get("fixed_daily")),
+)
 
-# «Personalizado»: paso 2 con los ocho campos editables.
-captured.pop("form", None)
+# Submit «Personalizado»: se conservan tal cual los valores del usuario.
 captured.pop("entry", None)
 flow2 = config_flow.PvpcOptionsFlow()
 flow2.config_entry = _Entry()
-asyncio.run(flow2.async_step_init({"company": "custom"}))
-form = captured.get("form")
-check("custom lleva al paso custom", form is not None and form["step_id"] == "custom")
-check(
-    "el paso custom declara 8 campos editables",
-    len(schema_keys(form)) == 8,
-    str(schema_keys(form)),
-)
-check(
-    "el paso custom también envía placeholders",
-    (form.get("placeholders") or {}).get("vat_rate") == "21",
-    str(form.get("placeholders")),
-)
 asyncio.run(
-    flow2.async_step_values(
-        {"toll_p1": 0.5, "vat_rate": 10.0, "fixed_daily": 0.1, "consumption_kw": 1.0}
+    flow2.async_step_init(
+        {
+            "company": "custom",
+            "regulada": {"toll_p1": 0.5, "toll_p2": 0.2, "toll_p3": 0.1},
+            "impuestos": {"tax_rate": 5.0, "vat_rate": 10.0},
+            "fijos": {"fixed_daily": 0.1},
+            "avance": {"consumption_kw": 1.0, "update_interval": 30},
+        }
     )
 )
 data = captured.get("entry", {}).get("data", {})
 check(
-    "custom conserva los valores del usuario",
-    data.get("toll_p1") == 0.5 and data.get("vat_rate") == 10.0,
+    "custom conserva toll_p1 del usuario",
+    data.get("toll_p1") == 0.5,
+    str(data),
+)
+check(
+    "custom conserva vat_rate del usuario",
+    data.get("vat_rate") == 10.0,
+    str(data),
+)
+check(
+    "custom conserva fixed_daily del usuario",
+    data.get("fixed_daily") == 0.1,
     str(data),
 )
 check("custom guarda la compañía", data.get("company") == "custom", str(data))
+check(
+    "custom conserva el consumo",
+    data.get("consumption_kw") == 1.0,
+    str(data.get("consumption_kw")),
+)
 
 print()
 if failures:

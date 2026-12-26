@@ -1,0 +1,14 @@
+{
+  "options": {
+    "step": {
+      "init": {
+        "sections": {
+          "regulada": "mdi:road-variant",
+          "impuestos": "mdi:percent",
+          "fijos": "mdi:cash-multiple",
+          "avance": "mdi:speedometer"
+        }
+      }
+    }
+  }
+}

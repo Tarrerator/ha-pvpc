@@ -11,7 +11,7 @@
       "user": {
         "data": {
           "geo": "Mercado eléctrico",
-          "token": "Token de e·sios"
+          "token": "***"
         },
         "data_description": {
           "geo": "Territorio cuyos precios horarios se consultarán.",
@@ -34,53 +34,63 @@
     "step": {
       "init": {
         "data": {
-          "company": "Comercializadora",
-          "consumption_kw": "Consumo medio (kW)",
-          "fixed_daily": "Cargos fijos (€/día)",
-          "tax_rate": "Impuesto electricidad (%)",
-          "toll_p1": "Peaje P1 punta (€/kWh)",
-          "toll_p2": "Peaje P2 llano (€/kWh)",
-          "toll_p3": "Peaje P3 valle (€/kWh)",
-          "update_interval": "Intervalo de actualización (min)",
-          "vat_rate": "IVA (%)"
+          "company": "Comercializadora"
         },
         "data_description": {
-          "company": "Elige tu comercializadora: sus valores se rellenan y bloquean. «Personalizado» los libera; «Promedio» usa la media de la tabla.",
-          "consumption_kw": "Opcional. Potencia media para estimar el coste horario en €/h.",
-          "fixed_daily": "Potencia contratada + bono social + contador, en €/día.",
-          "tax_rate": "Impuesto de la electricidad. Régimen A vigente: 5,11269632 %.",
-          "toll_p1": "Peaje de energía del periodo punta. Cámbialo si tu factura indica otros valores.",
-          "toll_p2": "Peaje de energía del periodo llano.",
-          "toll_p3": "Peaje de energía del periodo valle.",
-          "update_interval": "Minutos entre descargas de e·sios (mínimo 5).",
-          "vat_rate": "IVA aplicado. General: 21 %."
+          "company": "Elige tu comercializadora: sus valores se rellenan y bloquean. «Personalizado» libera la edición de los costes; «Promedio» usa la media de la tabla."
         },
         "description": "Modelo de coste aplicado al precio de mercado. Los valores por defecto están validados contra facturas españolas de 2026; ajústalos a tu factura.",
-        "title": "Opciones de PVPC"
-      },
-      "values": {
-        "title": "Valores del modelo",
-        "description": "La compañía elegida fija estos valores; solo se editan el consumo y el intervalo: peaje P1 {toll_p1} €/kWh, peaje P2 {toll_p2} €/kWh, peaje P3 {toll_p3} €/kWh, impuesto {tax_rate} %, IVA {vat_rate} %, cargos fijos {fixed_daily} €/día.",
-        "data": {
-          "consumption_kw": "Consumo medio (kW)",
-          "update_interval": "Intervalo de actualización (min)"
-        },
-        "data_description": {}
-      },
-      "custom": {
-        "title": "Valores personalizados",
-        "description": "Edición libre de los valores del modelo y de la estimación.",
-        "data": {
-          "toll_p1": "Peaje P1 punta (€/kWh)",
-          "toll_p2": "Peaje P2 llano (€/kWh)",
-          "toll_p3": "Peaje P3 valle (€/kWh)",
-          "tax_rate": "Impuesto electricidad (%)",
-          "vat_rate": "IVA (%)",
-          "fixed_daily": "Cargos fijos (€/día)",
-          "consumption_kw": "Consumo medio (kW)",
-          "update_interval": "Intervalo de actualización (min)"
-        },
-        "data_description": {}
+        "title": "Opciones de PVPC",
+        "sections": {
+          "regulada": {
+            "name": "Costes regulados (peajes)",
+            "description": "Peajes de energía por periodo. Cámbialos si tu factura indica otros valores.",
+            "data": {
+              "toll_p1": "Peaje P1 punta (€/kWh)",
+              "toll_p2": "Peaje P2 llano (€/kWh)",
+              "toll_p3": "Peaje P3 valle (€/kWh)"
+            },
+            "data_description": {
+              "toll_p1": "Peaje de energía del periodo punta.",
+              "toll_p2": "Peaje de energía del periodo llano.",
+              "toll_p3": "Peaje de energía del periodo valle."
+            }
+          },
+          "impuestos": {
+            "name": "Impuestos",
+            "description": "Impuestos que se aplican sobre la energía.",
+            "data": {
+              "tax_rate": "Impuesto electricidad (%)",
+              "vat_rate": "IVA (%)"
+            },
+            "data_description": {
+              "tax_rate": "Impuesto de la electricidad. Régimen A vigente: 5,11269632 %.",
+              "vat_rate": "IVA aplicado. General: 21 %."
+            }
+          },
+          "fijos": {
+            "name": "Costes fijos",
+            "description": "Cargos fijos independientes del consumo.",
+            "data": {
+              "fixed_daily": "Cargos fijos (€/día)"
+            },
+            "data_description": {
+              "fixed_daily": "Potencia contratada + bono social + contador, en €/día."
+            }
+          },
+          "avance": {
+            "name": "Consumo y actualización",
+            "description": "Estimación de coste horario y frecuencia de descarga.",
+            "data": {
+              "consumption_kw": "Consumo medio (kW)",
+              "update_interval": "Intervalo de actualización (min)"
+            },
+            "data_description": {
+              "consumption_kw": "Opcional. Potencia media para estimar el coste horario en €/h.",
+              "update_interval": "Minutos entre descargas de e·sios (mínimo 5)."
+            }
+          }
+        }
       }
     }
   }

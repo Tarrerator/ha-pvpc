@@ -31,9 +31,14 @@
  *   - Badge «ahora» más alto: punto y flecha apilados, sin solaparse.
  *   - Estadísticas del pie: la franja horaria acompaña al título y el
  *     precio ocupa la segunda línea, igual que la media.
+ *
+ * v0.5.5:
+ *   - Chip «ahora»: se reduce el padding vertical, se abre el hueco
+ *     entre la flecha y el punto y las esquinas del fondo quedan a la
+ *     mitad.
  */
 
-const PVPC_CARD_VERSION = "0.5.4";
+const PVPC_CARD_VERSION = "0.5.5";
 const DEFAULT_ENTITY = "sensor.pvpc_price";
 // El mercado diario cierra a las 20:00 y e·sios publica la tarifa del
 // día siguiente sobre las 20:15; la integración consulta una sola vez
@@ -809,9 +814,9 @@ const STYLES = `
      apilados en columna, sin solaparse, sobre el azul tenue de la
      columna now. El ancho se acerca al de las barras de la gráfica. */
   .now-badge {
-    flex: 0 0 auto; width: 16px; height: 38px;
-    border-radius: 8px; display: inline-flex; flex-direction: column;
-    align-items: center; justify-content: center; gap: 3px;
+    flex: 0 0 auto; width: 16px; height: 33px;
+    border-radius: 4px; display: inline-flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 8px;
     background: var(--primary-color, #03a9f4);
     background: color-mix(in srgb, var(--primary-color, #03a9f4) 25%, transparent);
   }

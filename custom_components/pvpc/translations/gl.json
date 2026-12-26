@@ -11,7 +11,7 @@
       "user": {
         "data": {
           "geo": "Mercado eléctrico",
-          "token": "Token de e·sios"
+          "token": "***"
         },
         "data_description": {
           "geo": "Territorio dos prezos horarios que se consultarán.",
@@ -34,53 +34,63 @@
     "step": {
       "init": {
         "data": {
-          "company": "Comercializadora",
-          "consumption_kw": "Consumo medio (kW)",
-          "fixed_daily": "Custos fixos (€/día)",
-          "tax_rate": "Imposto electricidade (%)",
-          "toll_p1": "Peaxe P1 punta (€/kWh)",
-          "toll_p2": "Peaxe P2 llano (€/kWh)",
-          "toll_p3": "Peaxe P3 val (€/kWh)",
-          "update_interval": "Intervalo de actualización (min)",
-          "vat_rate": "IVA (%)"
+          "company": "Comercializadora"
         },
         "data_description": {
-          "company": "Escolla a súa comercializadora: os seus valores énchense e bloquéanse. «Personalizado» liberaralos; «Promedio» usa a media da táboa.",
-          "consumption_kw": "Opcional. Potencia media para estimar o custo horario en €/h.",
-          "fixed_daily": "Potencia contratada + bono social + contador, en €/día.",
-          "tax_rate": "Imposto da electricidade. Réxime A vixente: 5,11269632 %.",
-          "toll_p1": "Peaxe de enerxía do período punta. Cambiao se a túa factura indica outros valores.",
-          "toll_p2": "Peaxe de enerxía do período llano.",
-          "toll_p3": "Peaxe de enerxía do período val.",
-          "update_interval": "Minutos entre descargas de e·sios (mínimo 5).",
-          "vat_rate": "IVA aplicado. Xeral: 21 %."
+          "company": "Escolla a súa comercializadora: os seus valores énchense e bloquéanse. «Personalizado» libera a edición dos custos; «Promedio» usa a media da táboa."
         },
         "description": "Modelo de custo aplicado ao prezo de mercado. Os valores por defecto están validados contra facturas españolas de 2026; axústanos á túa factura.",
-        "title": "Opcións de PVPC"
-      },
-      "values": {
-        "title": "Valores do modelo",
-        "description": "A compañía escollida fixa estes valores; só se editan o consumo e o intervalo: peaxe P1 {toll_p1} €/kWh, peaxe P2 {toll_p2} €/kWh, peaxe P3 {toll_p3} €/kWh, imposto {tax_rate} %, IVA {vat_rate} %, cargos fixos {fixed_daily} €/día.",
-        "data": {
-          "consumption_kw": "Consumo medio (kW)",
-          "update_interval": "Intervalo de actualización (min)"
-        },
-        "data_description": {}
-      },
-      "custom": {
-        "title": "Valores personalizados",
-        "description": "Edición libre dos valores do modelo e da estimación.",
-        "data": {
-          "toll_p1": "Peaxe P1 punta (€/kWh)",
-          "toll_p2": "Peaxe P2 llano (€/kWh)",
-          "toll_p3": "Peaxe P3 val (€/kWh)",
-          "tax_rate": "Imposto electricidade (%)",
-          "vat_rate": "IVA (%)",
-          "fixed_daily": "Custos fixos (€/día)",
-          "consumption_kw": "Consumo medio (kW)",
-          "update_interval": "Intervalo de actualización (min)"
-        },
-        "data_description": {}
+        "title": "Opcións de PVPC",
+        "sections": {
+          "regulada": {
+            "name": "Costes regulados (peaxes)",
+            "description": "Peaxes de enerxía por período. Cambiaos se a túa factura indica outros valores.",
+            "data": {
+              "toll_p1": "Peaxe P1 punta (€/kWh)",
+              "toll_p2": "Peaxe P2 llano (€/kWh)",
+              "toll_p3": "Peaxe P3 val (€/kWh)"
+            },
+            "data_description": {
+              "toll_p1": "Peaxe de enerxía do período punta.",
+              "toll_p2": "Peaxe de enerxía do período llano.",
+              "toll_p3": "Peaxe de enerxía do período val."
+            }
+          },
+          "impuestos": {
+            "name": "Impostos",
+            "description": "Impostos que se aplican sobre a enerxía.",
+            "data": {
+              "tax_rate": "Imposto electricidade (%)",
+              "vat_rate": "IVA (%)"
+            },
+            "data_description": {
+              "tax_rate": "Imposto da electricidade. Réxime A vixente: 5,11269632 %.",
+              "vat_rate": "IVA aplicado. Xeral: 21 %."
+            }
+          },
+          "fijos": {
+            "name": "Costes fixos",
+            "description": "Custos fixos independentes do consumo.",
+            "data": {
+              "fixed_daily": "Custos fixos (€/día)"
+            },
+            "data_description": {
+              "fixed_daily": "Potencia contratada + bono social + contador, en €/día."
+            }
+          },
+          "avance": {
+            "name": "Consumo e actualización",
+            "description": "Estimación de custo horario e frecuencia de descarga.",
+            "data": {
+              "consumption_kw": "Consumo medio (kW)",
+              "update_interval": "Intervalo de actualización (min)"
+            },
+            "data_description": {
+              "consumption_kw": "Opcional. Potencia media para estimar o custo horario en €/h.",
+              "update_interval": "Minutos entre descargas de e·sios (mínimo 5)."
+            }
+          }
+        }
       }
     }
   }

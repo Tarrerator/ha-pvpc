@@ -11,7 +11,7 @@
       "user": {
         "data": {
           "geo": "Mercat elèctric",
-          "token": "Token d'e·sios"
+          "token": "***"
         },
         "data_description": {
           "geo": "Territori dels preus horaris que es consultaran.",
@@ -34,53 +34,63 @@
     "step": {
       "init": {
         "data": {
-          "company": "Comercialitzadora",
-          "consumption_kw": "Consum mitjà (kW)",
-          "fixed_daily": "Càrrecs fixos (€/dia)",
-          "tax_rate": "Impost electricitat (%)",
-          "toll_p1": "Peatge P1 punta (€/kWh)",
-          "toll_p2": "Peatge P2 plana (€/kWh)",
-          "toll_p3": "Peatge P3 vall (€/kWh)",
-          "update_interval": "Interval d'actualització (min)",
-          "vat_rate": "IVA (%)"
+          "company": "Comercialitzadora"
         },
         "data_description": {
-          "company": "Tria la teva comercialitzadora: els seus valors s'omplen i es bloquegen. «Personalitzat» els allibera; «Promig» fa servir la mitjana de la taula.",
-          "consumption_kw": "Opcional. Potència mitjana per estimar el cost horario en €/h.",
-          "fixed_daily": "Potència contractada + bon social + comptador, en €/dia.",
-          "tax_rate": "Impost de l'electricitat. Règim A vigent: 5,11269632 %.",
-          "toll_p1": "Peatge d'energia del període punta. Canvia'l si la teva factura indica altres valors.",
-          "toll_p2": "Peatge d'energia del període plana.",
-          "toll_p3": "Peatge d'energia del període vall.",
-          "update_interval": "Minuts entre descàrregues d'e·sios (mínim 5).",
-          "vat_rate": "IVA aplicat. General: 21 %."
+          "company": "Tria la teva comercialitzadora: els seus valors s'omplen i es bloquegen. «Personalitzat» allibera l'edició dels costos; «Promig» fa servir la mitjana de la taula."
         },
         "description": "Model de cost aplicat al preu de mercat. Els valors per defecte estan validats contra factures espanyoles de 2026; ajusta'ls a la teva factura.",
-        "title": "Opcions de PVPC"
-      },
-      "values": {
-        "title": "Valors del model",
-        "description": "La companyia escollida fixa aquests valors; només es editen el consum i l'interval: peatge P1 {toll_p1} €/kWh, peatge P2 {toll_p2} €/kWh, peatge P3 {toll_p3} €/kWh, impost {tax_rate} %, IVA {vat_rate} %, càrrecs fixos {fixed_daily} €/dia.",
-        "data": {
-          "consumption_kw": "Consum mitjà (kW)",
-          "update_interval": "Interval d'actualització (min)"
-        },
-        "data_description": {}
-      },
-      "custom": {
-        "title": "Valors personalitzats",
-        "description": "Edició lliure dels valors del model i de l'estimació.",
-        "data": {
-          "toll_p1": "Peatge P1 punta (€/kWh)",
-          "toll_p2": "Peatge P2 plana (€/kWh)",
-          "toll_p3": "Peatge P3 vall (€/kWh)",
-          "tax_rate": "Impost electricitat (%)",
-          "vat_rate": "IVA (%)",
-          "fixed_daily": "Càrrecs fixos (€/dia)",
-          "consumption_kw": "Consum mitjà (kW)",
-          "update_interval": "Interval d'actualització (min)"
-        },
-        "data_description": {}
+        "title": "Opcions de PVPC",
+        "sections": {
+          "regulada": {
+            "name": "Costos regulats (peatges)",
+            "description": "Peatges d'energia per període. Canvia'ls si la teva factura indica altres valors.",
+            "data": {
+              "toll_p1": "Peatge P1 punta (€/kWh)",
+              "toll_p2": "Peatge P2 plana (€/kWh)",
+              "toll_p3": "Peatge P3 vall (€/kWh)"
+            },
+            "data_description": {
+              "toll_p1": "Peatge d'energia del període punta.",
+              "toll_p2": "Peatge d'energia del període plana.",
+              "toll_p3": "Peatge d'energia del període vall."
+            }
+          },
+          "impuestos": {
+            "name": "Impostos",
+            "description": "Impostos que s'apliquen sobre l'energia.",
+            "data": {
+              "tax_rate": "Impost electricitat (%)",
+              "vat_rate": "IVA (%)"
+            },
+            "data_description": {
+              "tax_rate": "Impost de l'electricitat. Règim A vigent: 5,11269632 %.",
+              "vat_rate": "IVA aplicat. General: 21 %."
+            }
+          },
+          "fijos": {
+            "name": "Costos fixos",
+            "description": "Càrrecs fixos independents del consum.",
+            "data": {
+              "fixed_daily": "Càrrecs fixos (€/dia)"
+            },
+            "data_description": {
+              "fixed_daily": "Potència contractada + bon social + comptador, en €/dia."
+            }
+          },
+          "avance": {
+            "name": "Consum i actualització",
+            "description": "Estimació de cost horario i freqüència de descàrrega.",
+            "data": {
+              "consumption_kw": "Consum mitjà (kW)",
+              "update_interval": "Interval d'actualització (min)"
+            },
+            "data_description": {
+              "consumption_kw": "Opcional. Potència mitjana per estimar el cost horario en €/h.",
+              "update_interval": "Minuts entre descàrregues d'e·sios (mínim 5)."
+            }
+          }
+        }
       }
     }
   }

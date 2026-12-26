@@ -10,9 +10,11 @@ import probatio
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
-    OptionsFlow,
+    OptionsFlowWithReload,
 )
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import Optional as FlowOptional
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers import selector
 
@@ -108,51 +110,19 @@ class PvpcConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
 
-class PvpcOptionsFlow(OptionsFlow):
+class PvpcOptionsFlow(OptionsFlowWithReload):
     """Opciones: modelo de coste, consumo medio y frecuencia.
 
-    Dos pasos: primero el desplegable de compañía; después los valores.
-    Con compañía o promedio elegidos, el segundo paso muestra los valores
-    del modelo como texto de solo lectura (el formulario nativo de HA no
-    permite deshabilitar campos de forma reactiva); «Personalizado» los
-    deja editables.
+    Un único paso con secciones categorizadas:
+    - Operadora (preselección o personalizado)
+    - Costes regulados (peajes)
+    - Impuestos
+    - Costes fijos
+    - Consumo y actualización
+
+    Con operadora preseleccionada, los valores se aplican automáticamente;
+    con «Personalizado», el usuario los edita.
     """
-
-    MODEL_KEYS = (
-        CONF_TOLL_P1,
-        CONF_TOLL_P2,
-        CONF_TOLL_P3,
-        CONF_TAX_RATE,
-        CONF_VAT_RATE,
-        CONF_FIXED_DAILY,
-    )
-
-    @staticmethod
-    def _fmt(value) -> str:
-        """Formato castellano de un valor del modelo para los placeholders."""
-        text = f"{float(value):.6f}".rstrip("0").rstrip(".")
-        return text.replace(".", ",")
-
-    def _placeholders(self) -> dict:
-        """Los seis valores del modelo, para la descripción del paso."""
-        company = getattr(self, "_company", DEFAULT_COMPANY)
-        if company == COMPANY_CUSTOM:
-            values = dict(self._current())
-            values.setdefault(CONF_TOLL_P1, DEFAULT_TOLL_P1)
-            values.setdefault(CONF_TOLL_P2, DEFAULT_TOLL_P2)
-            values.setdefault(CONF_TOLL_P3, DEFAULT_TOLL_P3)
-            values.setdefault(CONF_TAX_RATE, DEFAULT_TAX_RATE)
-            values.setdefault(CONF_VAT_RATE, DEFAULT_VAT_RATE)
-            values.setdefault(CONF_FIXED_DAILY, DEFAULT_FIXED_DAILY)
-        else:
-            values = apply_company({}, company)
-        out = {}
-        for key in self.MODEL_KEYS:
-            try:
-                out[key] = self._fmt(values[key])
-            except (TypeError, ValueError, KeyError):
-                pass
-        return out
 
     def _current(self):
         return {**self.config_entry.data, **self.config_entry.options}
@@ -165,114 +135,222 @@ class PvpcOptionsFlow(OptionsFlow):
         return [
             {"value": cid, "label": cname} for cid, cname in company_options()
         ] + [
-            {"value": COMPANY_AVERAGE, "label": "Promedio"},
+            {"value": COMPANY_AVERAGE, "label": "Promedio (media de la tabla)"},
             {"value": COMPANY_CUSTOM, "label": "Personalizado"},
         ]
 
     async def async_step_init(self, user_input=None):
-        """Paso 1: compañía. El resto de valores depende de ella."""
-        if user_input is not None:
-            self._company = str(user_input.get(CONF_COMPANY, DEFAULT_COMPANY))
-            return await self.async_step_values()
-
-        schema = probatio.Schema(
-            {
-                probatio.Optional(
-                    CONF_COMPANY,
-                    default=self._default(CONF_COMPANY, DEFAULT_COMPANY),
-                ): selector.SelectSelector(
-                    # mode="dropdown": con menos de 6 opciones el frontend
-                    # renderiza «list» (radios) salvo modo explícito.
-                    selector.SelectSelectorConfig(
-                        options=self._company_choices(), mode="dropdown"
-                    )
-                ),
-            }
-        )
-        return self.async_show_form(step_id="init", data_schema=schema)
-
-    async def async_step_values(self, user_input: dict | None = None):
-        """Paso 2: valores del modelo (bloqueados salvo «Personalizado»)."""
-        company = getattr(self, "_company", DEFAULT_COMPANY)
+        """Paso único: operadora, peajes, impuestos, fijos, consumo."""
+        company = self._default(CONF_COMPANY, DEFAULT_COMPANY)
         current = self._current()
 
         def default(key, fallback):
             val = current.get(key, fallback)
             return fallback if val in (None, "") else val
 
-        pct = probatio.All(probatio.Coerce(float), probatio.Range(min=0, max=1))
-        rate = probatio.All(probatio.Coerce(float), probatio.Range(min=0, max=100))
-        fixed = probatio.All(probatio.Coerce(float), probatio.Range(min=0))
-        consumption = probatio.Any(
-            probatio.All(probatio.Coerce(float), probatio.Range(min=0, max=100)),
-            "",
-        )
-        interval = probatio.All(probatio.Coerce(int), probatio.Range(min=5, max=1440))
-
-        locked = company != COMPANY_CUSTOM
-        if locked:
-            schema = probatio.Schema(
-                {
-                    probatio.Optional(
-                        CONF_CONSUMPTION_KW,
-                        default=default(CONF_CONSUMPTION_KW, ""),
-                    ): consumption,
-                    probatio.Optional(
-                        CONF_UPDATE_INTERVAL,
-                        default=default(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL),
-                    ): interval,
-                }
-            )
-        else:
-            schema = probatio.Schema(
-                {
-                    probatio.Optional(
-                        CONF_TOLL_P1, default=default(CONF_TOLL_P1, DEFAULT_TOLL_P1)
-                    ): pct,
-                    probatio.Optional(
-                        CONF_TOLL_P2, default=default(CONF_TOLL_P2, DEFAULT_TOLL_P2)
-                    ): pct,
-                    probatio.Optional(
-                        CONF_TOLL_P3, default=default(CONF_TOLL_P3, DEFAULT_TOLL_P3)
-                    ): pct,
-                    probatio.Optional(
-                        CONF_TAX_RATE, default=default(CONF_TAX_RATE, DEFAULT_TAX_RATE)
-                    ): rate,
-                    probatio.Optional(
-                        CONF_VAT_RATE, default=default(CONF_VAT_RATE, DEFAULT_VAT_RATE)
-                    ): rate,
-                    probatio.Optional(
-                        CONF_FIXED_DAILY,
-                        default=default(CONF_FIXED_DAILY, DEFAULT_FIXED_DAILY),
-                    ): fixed,
-                    probatio.Optional(
-                        CONF_CONSUMPTION_KW,
-                        default=default(CONF_CONSUMPTION_KW, ""),
-                    ): consumption,
-                    probatio.Optional(
-                        CONF_UPDATE_INTERVAL,
-                        default=default(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL),
-                    ): interval,
-                }
-            )
-
         if user_input is not None:
-            data = {CONF_COMPANY: company}
-            if locked:
-                # Los seis valores los fija la compañía; del usuario solo
-                # llegan el consumo y el intervalo.
-                data.update(apply_company({}, company))
-                data.update(user_input)
-            else:
-                data.update(user_input)
+            # Extraer los valores de las secciones anidadas.
+            data = {
+                CONF_COMPANY: user_input.get(CONF_COMPANY, DEFAULT_COMPANY)
+            }
+            
+            # Sección: costes regulados.
+            regulada = user_input.get("regulada", {})
+            data[CONF_TOLL_P1] = regulada.get(CONF_TOLL_P1, DEFAULT_TOLL_P1)
+            data[CONF_TOLL_P2] = regulada.get(CONF_TOLL_P2, DEFAULT_TOLL_P2)
+            data[CONF_TOLL_P3] = regulada.get(CONF_TOLL_P3, DEFAULT_TOLL_P3)
+            
+            # Sección: impuestos.
+            impuestos = user_input.get("impuestos", {})
+            data[CONF_TAX_RATE] = impuestos.get(CONF_TAX_RATE, DEFAULT_TAX_RATE)
+            data[CONF_VAT_RATE] = impuestos.get(CONF_VAT_RATE, DEFAULT_VAT_RATE)
+            
+            # Sección: costes fijos.
+            fijos = user_input.get("fijos", {})
+            data[CONF_FIXED_DAILY] = fijos.get(CONF_FIXED_DAILY, DEFAULT_FIXED_DAILY)
+            
+            # Sección: consumo y actualización.
+            avance = user_input.get("avance", {})
+            data[CONF_CONSUMPTION_KW] = avance.get(CONF_CONSUMPTION_KW, "")
+            data[CONF_UPDATE_INTERVAL] = avance.get(
+                CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL
+            )
+            
+            # Si la compañía no es "Personalizado", aplicar sus valores.
+            if data[CONF_COMPANY] != COMPANY_CUSTOM:
+                data = apply_company(data, data[CONF_COMPANY])
+            
             return self.async_create_entry(title="", data=data)
 
-        # async_show_form no acepta `description` (solo async_create_entry):
-        # pasarlo lanzaba TypeError y devolvía 500 al enviar el paso 1.
-        # El texto del paso vive en las traducciones y los valores del
-        # modelo entran como placeholders.
+        # Schema con secciones categorizadas.
+        schema = probatio.Schema(
+            {
+                # Sección: operadora.
+                probatio.Optional(
+                    CONF_COMPANY,
+                    default=company,
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=self._company_choices(),
+                        mode="dropdown",
+                    )
+                ),
+                # Sección: costes regulados (visible solo si personalizado).
+                FlowOptional(
+                    "regulada",
+                    visible={
+                        "field": CONF_COMPANY,
+                        "value": COMPANY_CUSTOM,
+                    },
+                ): section(
+                    probatio.Schema(
+                        {
+                            probatio.Optional(
+                                CONF_TOLL_P1,
+                                default=default(CONF_TOLL_P1, DEFAULT_TOLL_P1),
+                            ): selector.NumberSelector(
+                                selector.NumberSelectorConfig(
+                                    min=0.0,
+                                    max=1.0,
+                                    step=0.000001,
+                                    mode=selector.NumberSelectorMode.BOX,
+                                    unit_of_measurement="€/kWh",
+                                )
+                            ),
+                            probatio.Optional(
+                                CONF_TOLL_P2,
+                                default=default(CONF_TOLL_P2, DEFAULT_TOLL_P2),
+                            ): selector.NumberSelector(
+                                selector.NumberSelectorConfig(
+                                    min=0.0,
+                                    max=1.0,
+                                    step=0.000001,
+                                    mode=selector.NumberSelectorMode.BOX,
+                                    unit_of_measurement="€/kWh",
+                                )
+                            ),
+                            probatio.Optional(
+                                CONF_TOLL_P3,
+                                default=default(CONF_TOLL_P3, DEFAULT_TOLL_P3),
+                            ): selector.NumberSelector(
+                                selector.NumberSelectorConfig(
+                                    min=0.0,
+                                    max=1.0,
+                                    step=0.000001,
+                                    mode=selector.NumberSelectorMode.BOX,
+                                    unit_of_measurement="€/kWh",
+                                )
+                            ),
+                        }
+                    ),
+                    options={"collapsed": False},
+                ),
+                # Sección: impuestos (visible solo si personalizado).
+                FlowOptional(
+                    "impuestos",
+                    visible={
+                        "field": CONF_COMPANY,
+                        "value": COMPANY_CUSTOM,
+                    },
+                ): section(
+                    probatio.Schema(
+                        {
+                            probatio.Optional(
+                                CONF_TAX_RATE,
+                                default=default(CONF_TAX_RATE, DEFAULT_TAX_RATE),
+                            ): selector.NumberSelector(
+                                selector.NumberSelectorConfig(
+                                    min=0.0,
+                                    max=100.0,
+                                    step=0.01,
+                                    mode=selector.NumberSelectorMode.BOX,
+                                    unit_of_measurement="%",
+                                )
+                            ),
+                            probatio.Optional(
+                                CONF_VAT_RATE,
+                                default=default(CONF_VAT_RATE, DEFAULT_VAT_RATE),
+                            ): selector.NumberSelector(
+                                selector.NumberSelectorConfig(
+                                    min=0.0,
+                                    max=100.0,
+                                    step=0.01,
+                                    mode=selector.NumberSelectorMode.BOX,
+                                    unit_of_measurement="%",
+                                )
+                            ),
+                        }
+                    ),
+                    options={"collapsed": False},
+                ),
+                # Sección: costes fijos (visible solo si personalizado).
+                FlowOptional(
+                    "fijos",
+                    visible={
+                        "field": CONF_COMPANY,
+                        "value": COMPANY_CUSTOM,
+                    },
+                ): section(
+                    probatio.Schema(
+                        {
+                            probatio.Optional(
+                                CONF_FIXED_DAILY,
+                                default=default(
+                                    CONF_FIXED_DAILY, DEFAULT_FIXED_DAILY
+                                ),
+                            ): selector.NumberSelector(
+                                selector.NumberSelectorConfig(
+                                    min=0.0,
+                                    max=100.0,
+                                    step=0.001,
+                                    mode=selector.NumberSelectorMode.BOX,
+                                    unit_of_measurement="€/día",
+                                )
+                            ),
+                        }
+                    ),
+                    options={"collapsed": False},
+                ),
+                # Sección: consumo y actualización (siempre visible).
+                probatio.Optional(
+                    "avance",
+                ): section(
+                    probatio.Schema(
+                        {
+                            probatio.Optional(
+                                CONF_CONSUMPTION_KW,
+                                default=default(CONF_CONSUMPTION_KW, ""),
+                            ): selector.NumberSelector(
+                                selector.NumberSelectorConfig(
+                                    min=0.0,
+                                    max=100.0,
+                                    step=0.1,
+                                    mode=selector.NumberSelectorMode.BOX,
+                                    unit_of_measurement="kW",
+                                )
+                            ),
+                            probatio.Optional(
+                                CONF_UPDATE_INTERVAL,
+                                default=default(
+                                    CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL
+                                ),
+                            ): selector.NumberSelector(
+                                selector.NumberSelectorConfig(
+                                    min=5,
+                                    max=1440,
+                                    step=1,
+                                    mode=selector.NumberSelectorMode.BOX,
+                                    unit_of_measurement="min",
+                                )
+                            ),
+                        }
+                    ),
+                    options={"collapsed": False},
+                ),
+            }
+        )
+
         return self.async_show_form(
-            step_id="values" if locked else "custom",
+            step_id="init",
             data_schema=schema,
-            description_placeholders=self._placeholders(),
         )
