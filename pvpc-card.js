@@ -10,7 +10,7 @@
  * Configuración:
  *   type: custom:pvpc-card
  *   entity: sensor.pvpc_price      # opcional
- *   title: Coste de la luz (PVPC)  # opcional
+ *   title: Coste de la Luz  # opcional
  *   mode: price                    # price (€/kWh) | cost (€/h)
  *   consumption_kw: 0.9            # opcional, para modo cost
  *   days: [today, tomorrow]        # días mostrables en los chips
@@ -36,9 +36,18 @@
  *   - Chip «ahora»: se reduce el padding vertical, se abre el hueco
  *     entre la flecha y el punto y las esquinas del fondo quedan a la
  *     mitad.
+ *
+ * v0.5.6:
+ *   - Título por defecto «Coste de la Luz» (sin «(PVPC)»).
+ *   - Chip «ahora» reducido al círculo del periodo: sin flecha ni caja
+ *     de fondo.
+ *   - «Ahora» con la primera letra en mayúscula.
+ *   - Options flow: el step de los peajes baja a 0.001 (el core exige
+ *     step >= 0.001) y la base vuelve a OptionsFlow, compatible con el
+ *     update listener de la integración. Corrige el 400 al abrir.
  */
 
-const PVPC_CARD_VERSION = "0.5.5";
+const PVPC_CARD_VERSION = "0.5.6";
 const DEFAULT_ENTITY = "sensor.pvpc_price";
 // El mercado diario cierra a las 20:00 y e·sios publica la tarifa del
 // día siguiente sobre las 20:15; la integración consulta una sola vez
@@ -92,7 +101,7 @@ const COMPANIES_DB = /* companies-json-begin */
 // valenciano), gallego (gl) y euskara (eu); el inglés (en) acompaña.
 const I18N = {
   es: {
-    default_title: "Coste de la luz (PVPC)",
+    default_title: "Coste de la Luz",
     day_yesterday: "Ayer",
     day_today: "Hoy",
     day_tomorrow: "Mañana",
@@ -105,7 +114,7 @@ const I18N = {
     cheapest: "Más barata",
     priciest: "Más cara",
     avg_short: "media",
-    now_prefix: "ahora · ",
+    now_prefix: "Ahora · ",
     entity_missing:
       "Entidad «{entity}» no encontrada. ¿Está instalada la integración PVPC?",
     no_data:
@@ -121,7 +130,7 @@ const I18N = {
     config_error: "pvpc-card: se requiere un objeto de configuración",
   },
   en: {
-    default_title: "Electricity cost (PVPC)",
+    default_title: "Electricity cost",
     day_yesterday: "Yesterday",
     day_today: "Today",
     day_tomorrow: "Tomorrow",
@@ -134,7 +143,7 @@ const I18N = {
     cheapest: "Cheapest",
     priciest: "Most expensive",
     avg_short: "average",
-    now_prefix: "now · ",
+    now_prefix: "Now · ",
     entity_missing:
       "Entity «{entity}» not found. Is the PVPC integration installed?",
     no_data:
@@ -150,7 +159,7 @@ const I18N = {
     config_error: "pvpc-card: a configuration object is required",
   },
   ca: {
-    default_title: "Cost de la llum (PVPC)",
+    default_title: "Cost de la llum",
     day_yesterday: "Ahir",
     day_today: "Avui",
     day_tomorrow: "Demà",
@@ -163,7 +172,7 @@ const I18N = {
     cheapest: "Més barata",
     priciest: "Més cara",
     avg_short: "mitjana",
-    now_prefix: "ara · ",
+    now_prefix: "Ara · ",
     entity_missing:
       "Entitat «{entity}» no trobada. Està instal·lada la integració PVPC?",
     no_data:
@@ -179,7 +188,7 @@ const I18N = {
     config_error: "pvpc-card: cal un objecte de configuració",
   },
   gl: {
-    default_title: "Custo da luz (PVPC)",
+    default_title: "Custo da luz",
     day_yesterday: "Onte",
     day_today: "Hoxe",
     day_tomorrow: "Mañá",
@@ -192,7 +201,7 @@ const I18N = {
     cheapest: "Máis barata",
     priciest: "Máis cara",
     avg_short: "media",
-    now_prefix: "agora · ",
+    now_prefix: "Agora · ",
     entity_missing:
       "Entidade «{entity}» non atopada. Está instalada a integración PVPC?",
     no_data:
@@ -208,7 +217,7 @@ const I18N = {
     config_error: "pvpc-card: precísase un obxecto de configuración",
   },
   eu: {
-    default_title: "Electricitatearen kostua (PVPC)",
+    default_title: "Electricitatearen kostua",
     day_yesterday: "Atzo",
     day_today: "Gaur",
     day_tomorrow: "Bihar",
@@ -221,7 +230,7 @@ const I18N = {
     cheapest: "Merkeena",
     priciest: "Garestiena",
     avg_short: "batez bestekoa",
-    now_prefix: "orain · ",
+    now_prefix: "Orain · ",
     entity_missing:
       "«{entity}» entitatea ez da aurkitu. PVPC integrazioa instalatuta dago?",
     no_data:
@@ -572,10 +581,7 @@ class PvpcCard extends HTMLElement {
       const meta = this._periodMeta(nowRow.period);
       nowChip = `
         <div class="now">
-          <span class="now-badge" title="${escapeHtml(meta.label)}">
-            <svg class="now-arrow" viewBox="0 0 9 7" aria-hidden="true"><path d="M4.5 7 L0 0 H9 Z" fill="var(--primary-color, #03a9f4)"/></svg>
-            <span class="dot" style="background:${meta.color}"></span>
-          </span>
+          <span class="dot" style="background:${meta.color}" title="${escapeHtml(meta.label)}"></span>
           <div>
             <div class="now-value">${fmtNum(this._barValue(nowRow), 3, locale)} ${unit}</div>
             <div class="now-label">${escapeHtml(this._t("now_prefix"))}${escapeHtml(meta.label)}</div>
@@ -810,18 +816,6 @@ const STYLES = `
   .now-value { font-size: 1.05em; font-weight: 600; white-space: nowrap; }
   .now-label { font-size: 0.72em; color: var(--secondary-text-color, #777); }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
-  /* Caja redondeada del chip «ahora»: flecha y punto del periodo
-     apilados en columna, sin solaparse, sobre el azul tenue de la
-     columna now. El ancho se acerca al de las barras de la gráfica. */
-  .now-badge {
-    flex: 0 0 auto; width: 16px; height: 33px;
-    border-radius: 4px; display: inline-flex; flex-direction: column;
-    align-items: center; justify-content: center; gap: 8px;
-    background: var(--primary-color, #03a9f4);
-    background: color-mix(in srgb, var(--primary-color, #03a9f4) 25%, transparent);
-  }
-  .now-badge .dot { width: 9px; height: 9px; }
-  .now-arrow { width: 8px; height: 6px; }
   .chips { display: flex; gap: 6px; margin: 12px 0 10px; flex-wrap: wrap; }
   .chip {
     border: 1px solid var(--divider-color, rgba(0,0,0,0.12));

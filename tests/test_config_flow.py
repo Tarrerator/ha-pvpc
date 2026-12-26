@@ -75,7 +75,7 @@ class _ConfigFlow(_FlowBase):
         pass
 
 
-class _OptionsFlowWithReload(_FlowBase):
+class _OptionsFlow(_FlowBase):
     def __init__(self):
         self.config_entry = None
 
@@ -83,7 +83,7 @@ class _OptionsFlowWithReload(_FlowBase):
 ha = types.ModuleType("homeassistant")
 ha_config = types.ModuleType("homeassistant.config_entries")
 ha_config.ConfigFlow = _ConfigFlow
-ha_config.OptionsFlowWithReload = _OptionsFlowWithReload
+ha_config.OptionsFlow = _OptionsFlow
 ha_config.ConfigEntry = object
 ha_core = types.ModuleType("homeassistant.core")
 ha_core.callback = lambda fn: fn
@@ -288,6 +288,44 @@ check(
     "custom conserva el consumo",
     data.get("consumption_kw") == 1.0,
     str(data.get("consumption_kw")),
+)
+
+# ---- Regresión v0.5.6: step >= 1e-3 en todos los NumberSelector -----------
+# El core de HA (>= 2024.x) valida `step` con probatio.Range(min=1e-3) en
+# NumberSelector.CONFIG_SCHEMA. Un step menor lanza probatio.Invalid al
+# construir el schema, y request_handler_factory lo convierte en un
+# HTTPBadRequest desnudo -> «400: Bad Request» al abrir el options flow.
+# Recorremos el schema real y exigimos step >= 0.001 en cada NumberSelector.
+MIN_STEP = 1e-3  # homeassistant/helpers/selector.py: probatio.Range(min=1e-3)
+
+
+def _collect_steps(schema, acc):
+    """Recorre el schema (anidado en secciones) y recoge los step."""
+    inner = getattr(schema, "schema", schema)
+    if not isinstance(inner, dict):
+        return
+    for key, val in inner.items():
+        cfg = getattr(val, "config", None)
+        if cfg is not None and hasattr(cfg, "kwargs"):
+            step = cfg.kwargs.get("step")
+            if step is not None:
+                acc.append(step)
+        # Secciones: el valor puede ser un schema anidado.
+        _collect_steps(val, acc)
+
+
+steps = []
+_collect_steps(form["schema"], steps)
+bad_steps = [s for s in steps if s != "any" and float(s) < MIN_STEP]
+check(
+    "todos los NumberSelector usan step >= 1e-3 (core 2026.12.3)",
+    not bad_steps,
+    f"steps inválidos: {bad_steps}",
+)
+check(
+    "el schema expone al menos un NumberSelector con step",
+    len(steps) > 0,
+    f"steps encontrados: {steps}",
 )
 
 print()

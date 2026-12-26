@@ -106,7 +106,7 @@ El YAML sigue siendo válido y equivalente:
 ```yaml
 type: custom:pvpc-card
 entity: sensor.pvpc_price   # opcional, sensor por defecto
-title: Coste de la luz (PVPC)   # opcional, este es el defecto
+title: Coste de la Luz        # opcional, este es el defecto
 mode: price                 # price = €/kWh total | cost = €/h
 consumption_kw: 0.9         # opcional, consumo medio (solo modo cost)
 days: [today, tomorrow]     # días disponibles en los chips

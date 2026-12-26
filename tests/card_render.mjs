@@ -168,8 +168,10 @@ assert.ok(
   "la más cara debe llevar la franja junto al título y el precio en la segunda línea"
 );
 assert.ok(
-  html.includes('class="now-badge"') && html.includes('class="now-arrow"'),
-  "el chip «ahora» debe llevar el badge con punto y flecha"
+  /class="now">\s*<span class="dot"/.test(html) &&
+    !html.includes('class="now-badge"') &&
+    !html.includes('class="now-arrow"'),
+  "el chip «ahora» debe llevar solo el círculo del periodo, sin badge ni flecha"
 );
 assert.ok(
   !html.includes(" ~ "),
@@ -278,7 +280,7 @@ card.hass = hassCa;
 html = card._main.innerHTML;
 assert.ok(html.includes("Avui"), "catalán: chip Avui");
 assert.ok(html.includes("P2 plana"), "catalán: periodo P2 plana");
-assert.ok(html.includes("ara ·"), "catalán: etiqueta de la hora actual");
+assert.ok(html.includes("Ara ·"), "catalán: etiqueta de la hora actual");
 const hassVal = { ...hass, language: "val" };
 card.hass = hassVal;
 html = card._main.innerHTML;

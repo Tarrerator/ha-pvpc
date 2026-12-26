@@ -10,7 +10,7 @@ import probatio
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
-    OptionsFlowWithReload,
+    OptionsFlow,
 )
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import Optional as FlowOptional
@@ -110,7 +110,7 @@ class PvpcConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
 
-class PvpcOptionsFlow(OptionsFlowWithReload):
+class PvpcOptionsFlow(OptionsFlow):
     """Opciones: modelo de coste, consumo medio y frecuencia.
 
     Un único paso con secciones categorizadas:
@@ -212,7 +212,7 @@ class PvpcOptionsFlow(OptionsFlowWithReload):
                                 selector.NumberSelectorConfig(
                                     min=0.0,
                                     max=1.0,
-                                    step=0.000001,
+                                    step=0.001,
                                     mode=selector.NumberSelectorMode.BOX,
                                     unit_of_measurement="€/kWh",
                                 )
@@ -224,7 +224,7 @@ class PvpcOptionsFlow(OptionsFlowWithReload):
                                 selector.NumberSelectorConfig(
                                     min=0.0,
                                     max=1.0,
-                                    step=0.000001,
+                                    step=0.001,
                                     mode=selector.NumberSelectorMode.BOX,
                                     unit_of_measurement="€/kWh",
                                 )
@@ -236,7 +236,7 @@ class PvpcOptionsFlow(OptionsFlowWithReload):
                                 selector.NumberSelectorConfig(
                                     min=0.0,
                                     max=1.0,
-                                    step=0.000001,
+                                    step=0.001,
                                     mode=selector.NumberSelectorMode.BOX,
                                     unit_of_measurement="€/kWh",
                                 )
