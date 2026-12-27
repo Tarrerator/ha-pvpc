@@ -251,6 +251,24 @@ asyncio.run(coord._async_publish_refresh(None))
 check("detenido no refresca", coord.refresh_calls == 1)
 check("detenido no reprograma", len(CALLS) == 2)
 
+# ---- v0.5.9: el intervalo se expresa en horas ---------------------------
+# Antes era minutos; una entrada heredada con 30 no puede significar
+# 30 horas de espera entre consultas.
+coord_hours = coordinator.PvpcCoordinator(hass, client, model, update_interval=24)
+check(
+    "24 h -> intervalo de 24 h",
+    coord_hours.update_interval == timedelta(hours=24),
+    str(coord_hours.update_interval),
+)
+coord_min = coordinator.PvpcCoordinator(
+    hass, client, model, update_interval=const.normalize_update_interval(30)
+)
+check(
+    "30 min heredados -> 1 h de intervalo",
+    coord_min.update_interval == timedelta(hours=1),
+    str(coord_min.update_interval),
+)
+
 print()
 if failures:
     print(f"{failures} test(s) fallido(s)")

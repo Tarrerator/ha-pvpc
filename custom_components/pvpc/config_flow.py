@@ -48,6 +48,10 @@ from .const import (
     DEFAULT_VAT_RATE,
     DOMAIN,
     GEOS,
+    UPDATE_INTERVAL_STEPS,
+    hours_to_position,
+    normalize_update_interval,
+    position_to_hours,
 )
 
 MADRID = ZoneInfo("Europe/Madrid")
@@ -178,8 +182,14 @@ class PvpcOptionsFlow(OptionsFlow):
                 if consumption not in (None, "")
                 else 0.0
             )
-            data[CONF_UPDATE_INTERVAL] = avance.get(
-                CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL
+            # La posición del deslizador (1..7) se traduce a horas.
+            data[CONF_UPDATE_INTERVAL] = int(
+                position_to_hours(
+                    avance.get(
+                        CONF_UPDATE_INTERVAL,
+                        hours_to_position(DEFAULT_UPDATE_INTERVAL),
+                    )
+                )
             )
             
             # Si la compañía no es "Personalizado", aplicar sus valores.
@@ -336,16 +346,22 @@ class PvpcOptionsFlow(OptionsFlow):
                             ),
                             probatio.Optional(
                                 CONF_UPDATE_INTERVAL,
-                                default=default(
-                                    CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL
+                                default=str(
+                                    hours_to_position(
+                                        normalize_update_interval(
+                                            default(
+                                                CONF_UPDATE_INTERVAL,
+                                                DEFAULT_UPDATE_INTERVAL,
+                                            )
+                                        )
+                                    )
                                 ),
                             ): selector.NumberSelector(
                                 selector.NumberSelectorConfig(
-                                    min=5,
-                                    max=1440,
+                                    min=1,
+                                    max=len(UPDATE_INTERVAL_STEPS),
                                     step=1,
-                                    mode=selector.NumberSelectorMode.BOX,
-                                    unit_of_measurement="min",
+                                    mode=selector.NumberSelectorMode.SLIDER,
                                 )
                             ),
                         }

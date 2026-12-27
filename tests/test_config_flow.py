@@ -126,6 +126,7 @@ class _SelectorConfig:
 
 class _Mode:
     BOX = "box"
+    SLIDER = "slider"
     DROPDOWN = "dropdown"
     LIST = "list"
 
@@ -263,7 +264,7 @@ asyncio.run(
             "regulada": {"toll_p1": 0.5, "toll_p2": 0.2, "toll_p3": 0.1},
             "impuestos": {"tax_rate": 5.0, "vat_rate": 10.0},
             "fijos": {"fixed_daily": 0.1},
-            "avance": {"consumption_kw": 1.0, "update_interval": 30},
+            "avance": {"consumption_kw": 1.0, "update_interval": "1"},
         }
     )
 )
@@ -288,6 +289,43 @@ check(
     "custom conserva el consumo",
     data.get("consumption_kw") == 1.0,
     str(data.get("consumption_kw")),
+)
+check(
+    "custom traduce la posición del slider a horas",
+    data.get("update_interval") == 1,
+    str(data.get("update_interval")),
+)
+
+# ---- Regresión v0.5.9: migración de valores heredados en minutos --------
+# Entradas antiguas guardan minutos (p. ej. 30); el coordinator ahora
+# trabaja en horas. normalize_update_interval debe convertirlos.
+check(
+    "30 minutos heredados -> 1 h (paso más cercano)",
+    const.normalize_update_interval(30) == 1,
+)
+check(
+    "720 minutos heredados -> 12 h",
+    const.normalize_update_interval(720) == 12,
+)
+check(
+    "1440 minutos heredados -> 24 h",
+    const.normalize_update_interval(1440) == 24,
+)
+check(
+    "24 h válidas se conservan",
+    const.normalize_update_interval(24) == 24,
+)
+check(
+    "valor basura -> defecto 24 h",
+    const.normalize_update_interval("abc") == const.DEFAULT_UPDATE_INTERVAL,
+)
+check(
+    "el deslizador guarda la posición y se traduce a horas",
+    const.position_to_hours(const.hours_to_position(24)) == 24,
+)
+check(
+    "posición fuera de rango -> defecto",
+    const.position_to_hours(99) == const.DEFAULT_UPDATE_INTERVAL,
 )
 
 # ---- Regresión v0.5.6: step >= 1e-3 en todos los NumberSelector -----------

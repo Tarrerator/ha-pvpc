@@ -47,4 +47,50 @@ DEFAULT_VAT_RATE = 21.0  # IVA general, %
 DEFAULT_FIXED_DAILY = 0.354  # término fijo ≈ €/día (potencia+margen+bono+contador)
 DEFAULT_COMPANY = "gas_power"  # compañía de la mini-db usada como defecto
 
-DEFAULT_UPDATE_INTERVAL = 30  # minutos entre sondeos; solo descarga si hay datos nuevos
+# Horas entre sondeos del coordinator. El coordinator decide por su
+# cuenta si la consulta aporta datos nuevos; este valor solo marca el ritmo.
+# Solo se admiten los pasos de UPDATE_INTERVAL_STEPS y el valor previo en
+# minutos se convierte automáticamente al paso más cercano.
+DEFAULT_UPDATE_INTERVAL = 24  # horas entre sondeos; solo descarga si hay datos nuevos
+UPDATE_INTERVAL_STEPS = (1, 4, 8, 12, 16, 20, 24)
+
+
+def position_to_hours(position):
+    """Posición del deslizador (1..len(STEPS)) -> horas de intervalo."""
+    try:
+        pos = int(float(position))
+    except (TypeError, ValueError):
+        return DEFAULT_UPDATE_INTERVAL
+    if pos < 1 or pos > len(UPDATE_INTERVAL_STEPS):
+        return DEFAULT_UPDATE_INTERVAL
+    return UPDATE_INTERVAL_STEPS[pos - 1]
+
+
+def hours_to_position(hours):
+    """Horas de intervalo -> posición del deslizador (defecto: última)."""
+    try:
+        hours = int(float(hours))
+    except (TypeError, ValueError):
+        return len(UPDATE_INTERVAL_STEPS)
+    for index, candidate in enumerate(UPDATE_INTERVAL_STEPS):
+        if candidate == hours:
+            return index + 1
+    return len(UPDATE_INTERVAL_STEPS)
+
+
+def normalize_update_interval(value):
+    """Normaliza el intervalo guardado a un paso en horas.
+
+    Acepta horas ya válidas y valores heredados en minutos (p. ej. 30,
+    720 o 1440 de versiones anteriores). Devuelve siempre un valor de
+    ``UPDATE_INTERVAL_STEPS``.
+    """
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return DEFAULT_UPDATE_INTERVAL
+    if number <= 0:
+        return DEFAULT_UPDATE_INTERVAL
+    # Valores heredados en minutos: > 24 solo puede ser minutos.
+    hours = number / 60.0 if number > 24 else number
+    return min(UPDATE_INTERVAL_STEPS, key=lambda step: abs(step - hours))

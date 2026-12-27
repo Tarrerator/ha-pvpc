@@ -62,7 +62,7 @@ class PvpcCoordinator(DataUpdateCoordinator):
             hass,
             _LOGGER,
             name="pvpc",
-            update_interval=timedelta(minutes=update_interval),
+            update_interval=timedelta(hours=update_interval),
         )
         self.client = client
         self.model = model

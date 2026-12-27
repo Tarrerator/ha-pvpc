@@ -20,6 +20,7 @@ from .const import (
     DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
     PLATFORMS,
+    normalize_update_interval,
 )
 from .cost import CostModel
 from .coordinator import PvpcCoordinator
@@ -35,12 +36,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         entry.data.get(CONF_GEO, DEFAULT_GEO),
     )
     model = CostModel.from_options({**entry.data, **entry.options})
+    # El intervalo se guarda en horas; las entradas antiguas traen
+    # minutos y se normalizan aquí (30 min -> 1 h, 1440 min -> 24 h).
     coordinator = PvpcCoordinator(
         hass,
         client,
         model,
-        update_interval=entry.options.get(
-            CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL
+        update_interval=normalize_update_interval(
+            entry.options.get(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL)
         ),
     )
     await coordinator.async_config_entry_first_refresh()

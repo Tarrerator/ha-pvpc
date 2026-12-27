@@ -83,11 +83,11 @@
             "description": "Hourly cost estimate and download frequency.",
             "data": {
               "consumption_kw": "Average consumption (kW)",
-              "update_interval": "Update interval (min)"
+              "update_interval": "Update interval (h)"
             },
             "data_description": {
               "consumption_kw": "Optional. Average power to estimate the hourly cost in €/h.",
-              "update_interval": "Minutes between e·sios downloads (minimum 5)."
+              "update_interval": "How often e·sios is checked: 1, 4, 8, 12, 16, 20 or 24 h. Only downloads when there is new data."
             }
           }
         }
