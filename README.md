@@ -14,6 +14,8 @@ un modelo de coste completo: energía + peajes + impuestos.
 
 ![Tarjeta PVPC: gráfica del coste horario por periodo, media, hora más barata y hora más cara](images/pvpc-card.png)
 
+![Tarjeta PVPC con el rango 3-8 h: la franja más barata (verde) y la más cara (rojo) quedan marcadas en la gráfica](images/pvpc-card-range.png)
+
 ## ¿Qué hace?
 
 - Crea dos sensores:
@@ -104,7 +106,7 @@ reiniciar Home Assistant.
 | `vat_rate` | 21 % | IVA |
 | `fixed_daily` | 0,354 €/día | Cargos fijos (potencia + bono social + contador) |
 | `consumption_kw` | sin definir | Consumo medio para estimar €/h |
-| `update_interval` | 30 min | Frecuencia de descarga de e·sios |
+| `update_interval` | 24 h | Frecuencia de descarga de e·sios (1, 4, 8, 12, 16, 20 o 24 h) |
 
 ## Modelo de coste
 
@@ -154,6 +156,20 @@ por separado vía HACS (categoría *Panel de control*). La integración solo
 aporta los datos; la tarjeta solo dibuja.
 
 ![Editor de la tarjeta](images/pvpc-card-config.png)
+
+Puedes elegir una preselección por comercializadora o configurar peajes e impuestos a mano (opción **Personalizado**). Si no rellenas el consumo medio, la tarjeta sigue funcionando y muestra el precio en €/kWh.
+
+### Rangos máx/min (`range_hours`)
+
+Con `range_hours: "3-8"` la gráfica marca con fondo semitransparente la franja más barata (verde) y la más cara (rojo) dentro de ese rango, y las estadísticas del pie (media, más barata, más cara) describen el rango en lugar del día completo. Vacío equivale al día completo.
+
+```yaml
+type: custom:pvpc-card
+entity: sensor.pvpc_price
+mode: cost
+consumption_kw: 0.9
+range_hours: "3-8"
+```
 
 ## Desarrollo
 
