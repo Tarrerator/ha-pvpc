@@ -14,7 +14,7 @@ un modelo de coste completo: energía + peajes + impuestos.
 
 ![Tarjeta PVPC: gráfica del coste horario por periodo, media, hora más barata y hora más cara](images/pvpc-card.png)
 
-![Tarjeta PVPC con el rango 3-8 h: la franja más barata (verde) y la más cara (rojo) quedan marcadas en la gráfica](images/pvpc-card-range.png)
+![Tarjeta PVPC con las horas baratas (verde) y caras (rojo) a destacar](images/pvpc-card-range.png)
 
 ## ¿Qué hace?
 
@@ -159,16 +159,19 @@ aporta los datos; la tarjeta solo dibuja.
 
 Puedes elegir una preselección por comercializadora o configurar peajes e impuestos a mano (opción **Personalizado**). Si no rellenas el consumo medio, la tarjeta sigue funcionando y muestra el precio en €/kWh.
 
-### Rangos máx/min (`range_hours`)
+### Horas baratas y caras a destacar
 
-Con `range_hours: "3-8"` la gráfica marca con fondo semitransparente la franja más barata (verde) y la más cara (rojo) dentro de ese rango, y las estadísticas del pie (media, más barata, más cara) describen el rango en lugar del día completo. Vacío equivale al día completo.
+Dos deslizadores (0-24 h, defecto 3) marcan cuántas horas destacar en la
+gráfica: las N más baratas del día (verde) y las N más caras (rojo). Con
+0 se desactiva el destaque.
 
 ```yaml
 type: custom:pvpc-card
 entity: sensor.pvpc_price
 mode: cost
 consumption_kw: 0.9
-range_hours: "3-8"
+highlight_cheap_hours: 3
+highlight_expensive_hours: 3
 ```
 
 ## Desarrollo
