@@ -159,19 +159,19 @@ aporta los datos; la tarjeta solo dibuja.
 
 Puedes elegir una preselección por comercializadora o configurar peajes e impuestos a mano (opción **Personalizado**). Si no rellenas el consumo medio, la tarjeta sigue funcionando y muestra el precio en €/kWh.
 
-### Horas baratas y caras a destacar
+### Percentil del destaque
 
-Dos deslizadores (0-24 h, defecto 3) marcan cuántas horas destacar en la
-gráfica: las N más baratas del día (verde) y las N más caras (rojo). Con
-0 se desactiva el destaque.
+Un deslizador (0-50 %, defecto 10) marca las horas por margen de precio:
+con P %, se destaca en verde lo que queda por debajo del P(P) % y en rojo
+lo que supera el P(100-P) %, siendo P(0) el mínimo y P(100) el máximo del
+día. Con 0 se desactiva el destaque.
 
 ```yaml
 type: custom:pvpc-card
 entity: sensor.pvpc_price
 mode: cost
 consumption_kw: 0.9
-highlight_cheap_hours: 3
-highlight_expensive_hours: 3
+highlight_percentile: 10
 ```
 
 ## Desarrollo
