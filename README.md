@@ -33,6 +33,10 @@ La visualización en dashboard es la tarjeta
 **[ha-pvpc-card](https://github.com/Tarrerator/ha-pvpc-card)**, que se
 instala por separado y solo se encarga de leer la entidad y dibujar.
 
+Publicación pensada para el [Marketplace de Home Assistant](https://contributors.home-assistant.io/marketplace/),
+el catálogo oficial integrado en HA 2026.11+ (Ajustes → Marketplace),
+mismo formato que HACS.
+
 ## Características
 
 - **Integración nativa** con config flow y options flow estandar.
