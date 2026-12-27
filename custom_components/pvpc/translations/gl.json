@@ -83,11 +83,11 @@
             "description": "Estimación de custo horario e frecuencia de descarga.",
             "data": {
               "consumption_kw": "Consumo medio (kW)",
-              "update_interval": "Intervalo de actualización (min)"
+              "update_interval": "Frecuencia de actualización (h)"
             },
             "data_description": {
               "consumption_kw": "Opcional. Potencia media para estimar o custo horario en €/h.",
-              "update_interval": "Minutos entre descargas de e·sios (mínimo 5)."
+              "update_interval": "Cantas horas se consulta e·sios: 1, 4, 8, 12, 16, 20 ou 24 h. Só descarga se hai datos novos."
             }
           }
         }

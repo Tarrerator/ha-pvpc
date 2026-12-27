@@ -83,11 +83,11 @@
             "description": "Estimació de cost horario i freqüència de descàrrega.",
             "data": {
               "consumption_kw": "Consum mitjà (kW)",
-              "update_interval": "Interval d'actualització (min)"
+              "update_interval": "Frequència d'actualització (h)"
             },
             "data_description": {
               "consumption_kw": "Opcional. Potència mitjana per estimar el cost horario en €/h.",
-              "update_interval": "Minuts entre descàrregues d'e·sios (mínim 5)."
+              "update_interval": "Cada quantes hores es consulta e·sios: 1, 4, 8, 12, 16, 20 o 24 h. Només descarrega si hi ha dades noves."
             }
           }
         }

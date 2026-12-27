@@ -83,11 +83,11 @@
             "description": "Kostuorddainaren estimazioa eta deskarga-maiztasuna.",
             "data": {
               "consumption_kw": "Batez besteko kontsumoa (kW)",
-              "update_interval": "Freskatze-tartea (min)"
+              "update_interval": "Freskatze-maiztasuna (h)"
             },
             "data_description": {
               "consumption_kw": "Aukerakoa. Batez besteko potentzia €/h kostuordaina estimatzeko.",
-              "update_interval": "Minutu e·sios deskargen artean (gutxienez 5)."
+              "update_interval": "Zenbat orduro kontsultatzen da e·sios: 1, 4, 8, 12, 16, 20 edo 24 h. Deskarga soilik dago datu berriak badaude."
             }
           }
         }
