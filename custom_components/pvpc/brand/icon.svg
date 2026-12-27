@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#03a9f4"/>
+      <stop offset="1" stop-color="#0277bd"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="52" fill="url(#bg)"/>
+  <!-- gráfico de barras de coste horario -->
+  <g>
+    <rect x="44" y="150" width="22" height="58" rx="5" fill="#43a047"/>
+    <rect x="76" y="128" width="22" height="80" rx="5" fill="#fb8c00"/>
+    <rect x="108" y="96" width="22" height="112" rx="5" fill="#e53935"/>
+    <rect x="140" y="118" width="22" height="90" rx="5" fill="#fb8c00"/>
+    <rect x="172" y="140" width="22" height="68" rx="5" fill="#43a047"/>
+    <rect x="204" y="160" width="22" height="48" rx="5" fill="#43a047"/>
+  </g>
+  <!-- línea de media -->
+  <line x1="40" y1="120" x2="228" y2="120" stroke="#ffffff" stroke-width="6" stroke-dasharray="14 10" opacity="0.85"/>
+  <!-- rayo de electricidad -->
+  <path d="M138 40 L106 104 L128 104 L112 150 L158 88 L134 88 L152 40 Z" fill="#ffffff"/>
+</svg>

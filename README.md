@@ -1,89 +1,94 @@
 # ha-pvpc
 
 Integración de Home Assistant para el **precio horario de la electricidad
-regulada en España (PVPC 2.0TD)**, con datos de la API de e·sios (Red
-Eléctrica de España) y aplicación del **modelo de coste completo**
-(energía + peajes + impuestos).
+regulada en España (PVPC 2.0TD)**. Obtiene los datos de la API de e·sios
+(Red Eléctrica de España) y calcula el **coste total por hora** aplicando
+un modelo de coste completo: energía + peajes + impuestos.
 
-La visualización en dashboard vive en un repositorio separado:
-**[ha-pvpc-card](https://github.com/Tarrerator/ha-pvpc-card)**, una
-tarjeta Lovelace que lee `sensor.pvpc_price` y dibuja la gráfica del
-coste por hora.
+[![HACS Default](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Tarrerator&repository=ha-pvpc&category=integration)
+[![Version](https://img.shields.io/github/v/release/Tarrerator/ha-pvpc?style=for-the-badge&color=brightgreen)](https://github.com/Tarrerator/ha-pvpc/releases)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.9%2B-41BDF5.svg?style=for-the-badge&logo=homeassistant)](https://www.home-assistant.io/)
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Tarrerator&repository=ha-pvpc&category=integration)
 
-![Tarjeta pvpc-card en el dashboard: gráfica del coste horario por periodo, media, hora más barata y hora más cara](images/pvpc-card.png)
+![Tarjeta PVPC: gráfica del coste horario por periodo, media, hora más barata y hora más cara](images/pvpc-card.png)
+
+## ¿Qué hace?
+
+- Crea dos sensores:
+  - `sensor.pvpc_price`: precio de energía de la hora en curso (€/kWh).
+  - `sensor.pvpc_cost`: coste total de la hora en curso (€/kWh), con
+    peajes e impuestos.
+- Expone las **series horarias de hoy, mañana y ayer** en los atributos
+  de los sensores (periodo P1/P2/P3, precio de energía y coste total por
+  hora), listas para automatizaciones y plantillas.
+- Consulta la API **una sola vez al día** (a las 21:00, cuando e·sios
+  publica la tarifa del día siguiente). Sin polling redundante: el
+  mercado es un servicio público y conviene respetarlo.
+- Aplica un **modelo de coste regulable** desde la UI, con valores por
+  defecto validados contra facturas españolas reales de 2026.
+
+La visualización en dashboard es la tarjeta
+**[ha-pvpc-card](https://github.com/Tarrerator/ha-pvpc-card)**, que se
+instala por separado y solo se encarga de leer la entidad y dibujar.
 
 ## Características
 
-- **Integración nativa** (config flow + options flow) con dos sensores:
-  - `sensor.pvpc_price`: precio de energía de la hora en curso (€/kWh).
-  - `sensor.pvpc_cost`: coste total de la hora en curso (€/kWh), energía +
-    peajes + impuestos, calculado con el modelo de coste.
-- **Series horarias en atributos**: `today`, `tomorrow` y `yesterday`, con
-  periodo (P1/P2/P3), precio de energía y coste total por hora, listas para
-  automatizaciones y plantillas.
-- **Modelo de coste regulable**: peajes por periodo, impuesto de la
-  electricidad, IVA, cargos fijos y consumo medio, todos editables desde la
-  UI. Valores por defecto validados contra facturas españolas reales de
-  2026.
-- **Mini-db de comercializadoras**: en las opciones de la integración se
-  elige la compañía (de momento, Gas & Power, S.A.) y sus valores se
-  rellenan y bloquean. «Personalizado» libera los campos y «Promedio» usa
-  la media de la tabla de referencia
-  (`custom_components/pvpc/companies.json`).
-- **Categorías de la CNMC**: las opciones se agrupan según las categorías
-  oficiales de la factura de la luz (costes regulados, impuestos, término
-  fijo y cargos, estimación y refresco).
-- **Multilingüe**: la integración se muestra en castellano, inglés,
-  catalán (que cubre también el valenciano), gallego y euskara según el
-  idioma del perfil de Home Assistant.
-- **Sin dependencias adicionales**: usa `aiohttp`, que ya incluye Home
-  Assistant.
+- **Integración nativa** con config flow y options flow estandar.
+- **Mini-db de comercializadoras**: elige tu compañía en las opciones y
+  sus valores se rellenan y bloquean. «Personalizado» libera la edición
+  y «Promedio» usa la media de la tabla de referencia.
+- **Opciones categorizadas** según las categorías oficiales de la factura
+  de la CNMC: costes regulados (peajes), impuestos, costes fijos y
+  consumo/actualización.
+- **Multilingüe**: castellano, inglés, catalán (también valenciano),
+  gallego y euskara.
+- **Sin dependencias adicionales**: solo usa `aiohttp`, que ya incluye
+  Home Assistant.
 
 ## Requisitos
 
-- Home Assistant **2026.9 o superior**. El config flow usa `probatio`,
-  la librería de validación del core que sustituyó a voluptuous; en
+- Home Assistant **2026.9 o superior**. El config flow usa `probatio`, la
+  librería de validación del core que sustituyó a voluptuous; en
   versiones anteriores el flujo de configuración falla con
   `400: Bad Request`. Verificado en 2026.12.3.
-- Token de e·sios (gratuito): [https://www.esios.ree.es/es/token](https://www.esios.ree.es/es/token)
+- Token de e·sios, gratuito: [https://www.esios.ree.es/es/token](https://www.esios.ree.es/es/token)
+  (llega por email en 1-2 minutos).
 
 ## Instalación
 
-### Integración (HACS)
+### 1. Añadir el repositorio a HACS
 
-1. HACS → Integrationes → menú ⋮ → **Repositorios personalizados**.
+1. HACS → **Integraciones** → menú ⋮ →
+   **Repositorios personalizados**.
 2. Añade `https://github.com/Tarrerator/ha-pvpc` con categoría
    *Integration*.
-3. Instala **PVPC (e·sios)** y reinicia Home Assistant.
-4. Ajustes → Dispositivos y servicios → Añadir integración → **PVPC (e·sios)**.
-5. Pega tu token de e·sios y elige el mercado eléctrico. El token es
-   gratuito y llega por email en 1-2 minutos:
-   [https://www.esios.ree.es/es/token](https://www.esios.ree.es/es/token)
 
-La alta valida el token con una descarga real antes de guardarlo.
+### 2. Instalar la integración
 
-### Tarjeta Lovelace (opcional, repositorio aparte)
+1. Instala **PVPC (e·sios)** desde HACS.
+2. Reinicia Home Assistant.
 
-La gráfica se muestra con la tarjeta
-**[ha-pvpc-card](https://github.com/Tarrerator/ha-pvpc-card)**, que se
-instala de forma independiente vía HACS (categoría *Panel de control*).
-Ambos componentes se actualizan por separado:
+### 3. Configurar
 
-- **ha-pvpc** (este repo): datos de e·sios, modelo de coste, sensores y
-  configuración (comercializadora, peajes, impuestos, consumo…).
-- **ha-pvpc-card**: lectura de la entidad y dibujado; solo configurables
-  la entidad, el título, el modo y los días.
+1. Ajustes → Dispositivos y servicios → **Añadir integración** →
+   **PVPC (e·sios)**.
+2. Pega tu token de e·sios y elige el mercado eléctrico (península,
+   Canarias, Baleares, Ceuta o Melilla).
 
-Instalación de la tarjeta: sigue las instrucciones del
-[repositorio ha-pvpc-card](https://github.com/Tarrerator/ha-pvpc-card#instalación).
+La alta **valida el token con una descarga real** antes de guardarlo, así
+que si algo falla lo sabes al instante.
 
-## Configuración de la integración (Opciones)
+![Configuración de la integración](images/pvpc-config.png)
 
-Todos los valores de coste se editan en las **Opciones de la integración**
-(Ajustes → Dispositivos y servicios → PVPC → Opciones). Al guardar, la
-entidad se recarga sin reiniciar Home Assistant.
+## Opciones (modelo de coste)
+
+Todos los valores de coste se editan en **Ajustes → Dispositivos y
+servicios → PVPC → Opciones**. Al guardar, la entidad se recarga sin
+reiniciar Home Assistant.
+
+![Opciones de la integración: comercializadora, peajes, impuestos, fijos y consumo](images/pvpc-options.png)
 
 | Clave | Defecto | Descripción |
 |---|---|---|
@@ -111,23 +116,11 @@ Con los valores por defecto, el multiplicador de impuestos es
 Los periodos tarifarios (península): fines de semana y festivos son P3
 todo el día; en laborable P1 = 10:00-14:00 y 18:00-22:00, P2 = 08:00-10:00,
 14:00-18:00 y 22:00-24:00, P3 = 00:00-08:00. En la práctica la integración
-usa el periodo que emite la API (indicador 1003/1004/1005), que es la
-fuente autorizada; la tabla de horarios queda como respaldo.
-
-Los precios del día D se publican la víspera sobre las 20:15 hora
-peninsular (el mercado diario cierra a las 20:00; la serie queda
-cerrada hacia las 20:46). La integración hace una sola consulta al
-día, a las 21:00, cuando la tarifa de mañana ya está publicada; el
-sondeo periódico no vuelve a descargar si los datos guardados son
-posteriores a ese corte. Hasta entonces `tomorrow` viene vacío y la
-tarjeta avisa: «El mercado eléctrico cierra a las 20h, los datos para
-mañana estarán disponibles a las 21h».
+usa el periodo que emite la API, que es la fuente autorizada.
 
 > **Aviso regulatorio**: los peajes, el impuesto y el IVA cambian con la
 > regulación. Los valores por defecto están validados contra facturas
-> españolas reales de 2026 (aritmética exacta al céntimo), pero ajústalos
-> a tu factura cuando cambien. Los cargos fijos (potencia, bono social,
-> contador) no dependen de la hora y se informan aparte en `fixed_daily`.
+> españolas reales de 2026, pero ajústalos a tu factura cuando cambien.
 
 ## Ejemplos
 
@@ -143,40 +136,40 @@ template:
               | map(attribute='total_kwh') | first | default(1)) < 0.10 }}
 ```
 
-Precio de mañana para preparar automatizaciones:
+Precio de energía de mañana:
 
 ```jinja
 {{ state_attr('sensor.pvpc_price', 'tomorrow')[6]['eur_kwh'] }}
 ```
 
+## Tarjeta (visualización)
+
+La gráfica se muestra con la tarjeta
+**[ha-pvpc-card](https://github.com/Tarrerator/ha-pvpc-card)**, instalada
+por separado vía HACS (categoría *Panel de control*). La integración solo
+aporta los datos; la tarjeta solo dibuja.
+
+![Editor de la tarjeta](images/pvpc-card-config.png)
+
 ## Desarrollo
 
 ```bash
-# Tests del modelo de coste (sin dependencias)
-python3 tests/test_cost.py
-
-# Tests del coordinator (con stubs de Home Assistant)
-python3 tests/test_coordinator.py
-
-# Tests de la mini-db de compañías
-python3 tests/test_companies.py
-
-# Tests del config flow (requiere probatio)
-python3 tests/test_config_flow.py
+python3 tests/test_cost.py          # modelo de coste
+python3 tests/test_coordinator.py   # coordinator (stubs de HA)
+python3 tests/test_companies.py     # mini-db de compañías
+python3 tests/test_config_flow.py   # config flow (requiere probatio)
 ```
 
-Los tests de la tarjeta (render y vista previa SVG) viven en el
-repositorio [ha-pvpc-card](https://github.com/Tarrerator/ha-pvpc-card).
+Los tests de la tarjeta viven en
+[ha-pvpc-card](https://github.com/Tarrerator/ha-pvpc-card).
 
 ## Estructura
 
 ```
 custom_components/pvpc/   Integración (config flow, coordinator, sensores)
 custom_components/pvpc/companies.json   Mini-db de comercializadoras
-custom_components/pvpc/translations/   Textos del flujo (en, ca, gl, eu; el
-                          castellano vive en strings.json)
-tests/                    Tests del coste, del coordinator, de la mini-db
-                          y del config flow
+custom_components/pvpc/translations/   Textos del flujo
+tests/                    Tests del coste, coordinator, mini-db y config flow
 images/                   Capturas del README
 hacs.json                 Metadatos HACS
 ```

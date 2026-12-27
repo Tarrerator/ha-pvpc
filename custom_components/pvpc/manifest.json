@@ -9,5 +9,7 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/Tarrerator/ha-pvpc/issues",
   "requirements": [],
+  "categories": ["energy", "energy.energy_prices"],
+  "connectivity": ["cloud"],
   "version": "0.6.0"
 }
